@@ -148,6 +148,34 @@ const CLIENTES = {
       .trim() || nome,
     metas: {},
   },
+  'ella-vesty': {
+    slug: 'ella-vesty',
+    nome: 'Ella Vesty',
+    segmento: 'Moda feminina',
+    conta: 'act_2209947146400954',
+    // Primeira fase (03/12/2026): visita ao perfil do Instagram + duas
+    // campanhas de conversa no WhatsApp (engajamento x trafego). O resultado
+    // principal e a conversa iniciada; a de perfil aparece no grupo proprio.
+    objetivo: 'conversas',
+    rotulo_resultado: 'Conversas iniciadas',
+    acao_resultado: 'onsite_conversion.messaging_conversation_started_7d',
+    desde: '2026-12-03',
+    meses: 6,
+    criativos_historicos: [],
+    modo: 'resultados',
+    rotulos: {
+      mensagens: { nome: 'Conversas no WhatsApp',
+        descricao: 'Anúncios que levam direto para o WhatsApp da loja' },
+      perfil: { nome: 'Visitas ao perfil',
+        descricao: 'Anúncios que levam para o perfil da loja no Instagram' },
+    },
+    // "[ELLA VESTY][REELS][ENGAJAMENTO][WHATSAPP][VÉRTICE][PA]" ->
+    // "[ENGAJAMENTO][WHATSAPP]". Fica o objetivo, que separa as duas de WhatsApp.
+    apelido: (nome) => String(nome || '')
+      .replace(/\[(ELLA VESTY|REELS|V[ÉE]RTICE|PA)\]/gi, '')
+      .trim() || nome,
+    metas: {},
+  },
 };
 
 // DESTINO_DADOS existe para a automacao do GitHub (relatorios-online), que

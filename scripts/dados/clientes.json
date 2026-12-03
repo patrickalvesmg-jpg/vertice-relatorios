@@ -1,6 +1,6 @@
 {
   "_leia_me": "Indice de clientes do dashboard de trafego da Vertice. Para adicionar um cliente novo: crie o objeto aqui e gere o arquivo dados/<slug>.json no formato de _EXEMPLO-cliente.json. O dashboard le este indice sozinho — nao precisa mexer no HTML.",
-  "_atualizado_em": "2026-11-21",
+  "_atualizado_em": "2026-12-03",
   "clientes": [
     {
       "slug": "cfc-academy",
@@ -49,6 +49,18 @@
       "cor_destaque": null,
       "logo": null,
       "meta_ad_account_id": "act_1014469044084841"
+    },
+    {
+      "slug": "ella-vesty",
+      "nome": "Ella Vesty",
+      "segmento": "Moda feminina",
+      "ativo": true,
+      "senha_propria": true,
+      "objetivo": "conversas",
+      "rotulo_resultado": "Conversas iniciadas",
+      "cor_destaque": null,
+      "logo": null,
+      "meta_ad_account_id": "act_2209947146400954"
     },
     {
       "slug": "cliente-exemplo",
