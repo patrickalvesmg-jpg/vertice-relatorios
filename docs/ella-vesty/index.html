@@ -182,6 +182,13 @@ td.sub{padding-left:26px;}
 .tipo .kpi-d{margin-top:7px;}
 .tipo-x{font-size:11px;font-weight:500;color:var(--text2);line-height:1.45;margin-top:-2px;}
 .tipo-f{font-size:11px;font-weight:600;color:var(--text2);padding-top:11px;border-top:1px solid var(--border);}
+/* faturamento das vendas (so no tipo Vendas de cliente com faturamento_anuncios) */
+.tipo-fat{font-size:11.5px;font-weight:600;color:var(--text2);line-height:1.5;
+  padding:10px 12px;border-radius:10px;background:rgba(74,222,128,0.07);border:1px solid rgba(74,222,128,0.16);}
+.tipo-fat b{font-size:17px;font-weight:800;color:var(--green);letter-spacing:-.3px;}
+.tipo-fat>span{display:block;margin-top:3px;}
+.tipo-fat i{font-style:normal;font-weight:800;color:#fff;white-space:nowrap;}
+.fat-c{display:block;margin-top:2px;font-size:10.5px;font-weight:600;color:var(--green);}
 
 /* escolha do tipo no grafico */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
@@ -487,6 +494,8 @@ td.sub{padding-left:26px;}
   .chip{flex-shrink:0;white-space:nowrap;min-height:40px;font-size:12px;}
   .seg{display:flex;width:100%;}
   .seg-b{flex:1;min-height:44px;padding:0 6px;font-size:12px;}
+  /* com o botao Faturamento sao 4: dois por linha, senao nao cabem em 360px */
+  .seg.quatro{display:grid;grid-template-columns:1fr 1fr;}
   .sm-x{display:none;}
   .evo-tot b{font-size:28px;}
   .chart-box{height:240px;margin:0 -4px;}
@@ -495,6 +504,7 @@ td.sub{padding-left:26px;}
   #tblEvo{min-width:0;font-size:12px;}
   #tblEvo thead th{padding:0 6px 9px;font-size:9.5px;letter-spacing:.3px;white-space:normal;vertical-align:bottom;}
   #tblEvo tbody td{padding:9px 6px;}
+  #tblEvo .so-pc{display:none;}
   .evo-tab summary{min-height:44px;display:flex;align-items:center;font-size:12.5px;}
 
   /* campanhas: cada uma vira um cartao com 3 numeros lado a lado */
@@ -704,6 +714,8 @@ td.sub{padding-left:26px;}
         <dt>Custo de cada conversa</dt><dd>O valor investido dividido pelo número de conversas. Ex.: R$ 100 investidos e 20 conversas = R$ 5 cada conversa.</dd>
         <dt>Custo para conquistar cada cliente</dt><dd>O valor investido dividido pelos contratos fechados. É quanto o anúncio custou para trazer cada cliente novo.</dd>
         <dt>Retorno do anúncio</dt><dd>Quanto voltou em contratos para cada R$ 1,00 colocado em anúncio. Ex.: R$ 8,00 quer dizer que cada real investido virou oito em contrato.</dd>
+        <dt class="so-fat" hidden>Faturamento das vendas</dt><dd class="so-fat" hidden>Soma do valor das compras feitas no site por quem clicou num anúncio de vendas. O valor vem da própria loja, pelo pixel da Meta.</dd>
+        <dt class="so-fat" hidden>Retorno das vendas</dt><dd class="so-fat" hidden>O faturamento das vendas dividido pelo que foi investido nas campanhas de venda. Ex.: R$ 3,00 quer dizer que cada real investido nelas voltou três em compras.</dd>
         <dt>Taxa de conversão</dt><dd>Quantos % de uma etapa passaram para a seguinte. Ex.: 50% das propostas viraram contrato = de cada 2 propostas, 1 fechou.</dd>
         <dt>▲ ▼</dt><dd>Se o número subiu ou caiu em relação ao mesmo número de dias logo antes. Verde é bom, vermelho é atenção.</dd>
       </dl>
@@ -724,6 +736,7 @@ td.sub{padding-left:26px;}
           <button class="seg-b on" data-m="res" role="tab">Resultados</button>
           <button class="seg-b" data-m="inv" role="tab">Investido</button>
           <button class="seg-b" data-m="cpr" role="tab">Custo<span class="sm-x"> de cada um</span></button>
+          <button class="seg-b" data-m="fat" role="tab" hidden>Faturamento</button>
         </div>
       </div>
       <div class="evo-tot" id="evoTot"></div>
@@ -1152,6 +1165,9 @@ function render(){
     ? NOME_ATALHO[FILTRO.atalho]
     : (FILTRO.de&&FILTRO.ate ? (FILTRO.de===FILTRO.ate?diaCurto(FILTRO.de):diaCurto(FILTRO.de)+' – '+diaCurto(FILTRO.ate)) : '—');
   LINHAS=montarLinhas();   // campanha x dia, com as conversas anotadas pelo cliente
+  // glossario do faturamento: so para quem tem o valor das vendas dos anuncios
+  const temFat=(DADOS.campanhas_por_dia||[]).some(l=>l.faturamento!=null);
+  document.querySelectorAll('.so-fat').forEach(x=>{x.hidden=!temFat;});
   renderKPIs(s); renderEvolucao(s);
   renderCampanhas(); renderVendas();
   renderLoja();
@@ -1216,10 +1232,12 @@ function produtosNoFiltro(){
     const a=m.get(l.grupo)||{
       id:l.grupo, nome:l.grupo_nome, descricao:base.descricao||'',
       rotulo_resultado:l.rotulo_resultado,
-      investimento:0, resultados:0, campanhas:new Set(),
+      investimento:0, resultados:0, faturamento:null, campanhas:new Set(),
     };
     a.investimento+=l.investimento;
     a.resultados+=l.resultados;
+    // so linhas de Vendas de cliente com faturamento_anuncios trazem o campo
+    if(l.faturamento!=null) a.faturamento=(a.faturamento||0)+l.faturamento;
     if(!l.ajuste) a.campanhas.add(l.nome);
     m.set(l.grupo,a);
   }
@@ -1269,13 +1287,17 @@ function focoDoPeriodo(s){
   const porDia={};
   for(const l of LINHAS||DADOS.campanhas_por_dia){
     if(l.grupo!==p.id||l.data<FILTRO.de||l.data>FILTRO.ate)continue;
-    const d=porDia[l.data]||(porDia[l.data]={investimento:0,resultados:0});
-    d.investimento+=l.investimento; d.resultados+=l.resultados;
+    const d=porDia[l.data]||(porDia[l.data]={investimento:0,resultados:0,faturamento:0});
+    d.investimento+=l.investimento; d.resultados+=l.resultados; d.faturamento+=l.faturamento||0;
   }
   // Com um tipo so, o resultado e o dele mas a tela se comporta como
   // conta de um produto (sem "x% do investimento", sem botoes de tipo).
+  // tipoFat: o tipo que traz faturamento (Vendas), se houver no periodo;
+  // temFat: o tipo em foco e ele.
+  const tipoFat=prods.find(x=>x.faturamento!=null)||null;
   return {multi:prods.length>1,id:p.id,nome:p.nome,rotulo:p.rotulo_resultado,descricao:p.descricao,
-    fatia:totalInv?p.investimento/totalInv:0,porDia,tipos:prods};
+    fatia:totalInv?p.investimento/totalInv:0,porDia,tipos:prods,
+    tipoFat,temFat:!!tipoFat&&tipoFat.id===p.id};
 }
 
 /* Totais do foco num intervalo qualquer (usado na comparacao). */
@@ -1454,7 +1476,9 @@ function renderTipos(tipos,invTotal,ant,txt){
           <div class="tipo-l">${minusc(p.rotulo_resultado)}</div>${sR}</div>
         <div><div class="tipo-v">${cpr?cu(cpr,'brl','t-'+p.id+'-c'):'—'}</div>
           <div class="tipo-l">${cpr?'custo de cada '+unid:'nenhum resultado ainda'}</div>${sC}</div>
-      </div>
+      </div>${p.faturamento!=null?`
+      <div class="tipo-fat"><b>${cu(p.faturamento,'brl','t-'+p.id+'-f')}</b> em vendas${
+        p.faturamento>0&&p.investimento>0?`<span>retorno de <i>${brl(p.faturamento/p.investimento)}</i> para cada R$ 1 investido</span>`:''}</div>`:''}
       <div class="tipo-x">${explicaTipo(p.id,p.descricao,p.rotulo_resultado)}${
         nAnot?`<span class="tipo-anot">✎ ${txtAnotados(nAnot)}: vale o seu número</span>`:''}</div>
       <div class="tipo-f">${brl(p.investimento)} investidos · ${fatia.toFixed(0)}% do total
@@ -1470,14 +1494,18 @@ el('tipos').addEventListener('click',e=>{
   escolherTipo(b.dataset.tipo);
 });
 
+function marcarSeg(){
+  document.querySelectorAll('#evoSeg .seg-b').forEach(x=>{
+    const on=x.dataset.m===EVO_M; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false');
+  });
+}
+
 function escolherTipo(id){
   EVO_TIPO=id;
-  if(EVO_M==='inv'){   // investimento e da conta toda: mostra o resultado do tipo
-    EVO_M='res';
-    document.querySelectorAll('#evoSeg .seg-b').forEach(x=>{
-      const on=x.dataset.m==='res'; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false');
-    });
-  }
+  // investimento e da conta toda, e faturamento so existe no tipo Vendas:
+  // nos dois casos, escolher outro tipo mostra o resultado dele
+  const semFat=EVO_M==='fat'&&!produtosNoFiltro().some(p=>p.id===id&&p.faturamento!=null);
+  if(EVO_M==='inv'||semFat){ EVO_M='res'; marcarSeg(); }
   document.querySelectorAll('#tipos .tipo').forEach(x=>{
     const on=x.dataset.tipo===id; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on?'true':'false');
   });
@@ -1493,9 +1521,12 @@ document.querySelectorAll('#evoSeg .seg-b').forEach(b=>{
   b.setAttribute('aria-selected',b.dataset.m===EVO_M?'true':'false');
   b.addEventListener('click',()=>{
     EVO_M=b.dataset.m;
-    document.querySelectorAll('#evoSeg .seg-b').forEach(x=>{
-      const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false');
-    });
+    marcarSeg();
+    // Faturamento: o grafico e o cartao passam para o tipo Vendas
+    if(EVO_M==='fat'){
+      const t=focoDoPeriodo(serieFiltrada()).tipoFat;
+      if(t&&t.id!==EVO_TIPO){ escolherTipo(t.id); return; }
+    }
     renderEvolucao(serieFiltrada());
   });
 });
@@ -1509,15 +1540,15 @@ function pontosEvo(s,f){
   let pts=s.map(x=>{
     const d=f.porDia[x.data]||{investimento:0,resultados:0};
     return {data:x.data,rot:diaCurto(x.data),invConta:x.investimento,
-      inv:d.investimento,res:d.resultados};
+      inv:d.investimento,res:d.resultados,fat:d.faturamento||0};
   });
   if(pts.length>62){
     const sem=new Map();
     for(const p of pts){
       const dow=(new Date(p.data+'T12:00:00').getDay()+6)%7;   // segunda = 0
       const ini=addDias(p.data,-dow);
-      const a=sem.get(ini)||{data:ini,rot:diaCurto(ini),semana:true,invConta:0,inv:0,res:0};
-      a.invConta+=p.invConta; a.inv+=p.inv; a.res+=p.res;
+      const a=sem.get(ini)||{data:ini,rot:diaCurto(ini),semana:true,invConta:0,inv:0,res:0,fat:0};
+      a.invConta+=p.invConta; a.inv+=p.inv; a.res+=p.res; a.fat+=p.fat;
       sem.set(ini,a);
     }
     pts=[...sem.values()];
@@ -1536,6 +1567,11 @@ const crossHair={id:'crossHair',afterDatasetsDraw(ch){
 function renderEvolucao(s){
   destruir('evo');
   const f=focoDoPeriodo(s);
+  /* Botao Faturamento (04/12/2026): so aparece quando o periodo tem o tipo
+     Vendas com o valor das compras (cliente com faturamento_anuncios). */
+  document.querySelector('#evoSeg [data-m="fat"]').hidden=!f.tipoFat;
+  el('evoSeg').classList.toggle('quatro',!!f.tipoFat);
+  if(EVO_M==='fat'&&!f.temFat){ EVO_M='res'; marcarSeg(); }
   const pts=pontosEvo(s,f);
   const semana=pts.some(p=>p.semana);
   const unid=semana?'semana':'dia';
@@ -1545,12 +1581,13 @@ function renderEvolucao(s){
     res:{titulo:`${f.rotulo} por ${unid}`, val:p=>p.res, dinheiro:false},
     inv:{titulo:`Investido em anúncios por ${unid}`, val:p=>p.invConta, dinheiro:true},
     cpr:{titulo:`Custo de cada ${resUnit}, por ${unid}`, val:p=>p.res?p.inv/p.res:null, dinheiro:true},
+    fat:{titulo:`Faturamento das vendas por ${unid}`, val:p=>p.fat, dinheiro:true},
   }[EVO_M];
 
   el('evoT').textContent=M.titulo;
   /* Botoes de tipo: so com mais de um tipo, e so para resultado e custo
-     (investimento e o da conta toda). */
-  el('evoTipos').innerHTML=f.multi&&EVO_M!=='inv'
+     (investimento e o da conta toda; faturamento, so do tipo Vendas). */
+  el('evoTipos').innerHTML=f.multi&&EVO_M!=='inv'&&EVO_M!=='fat'
     ? f.tipos.map(p=>`<button class="chip ${p.id===f.id?'on':''}" data-tipo="${p.id}"
         aria-pressed="${p.id===f.id}">${p.nome}</button>`).join('')
     : '';
@@ -1558,16 +1595,20 @@ function renderEvolucao(s){
   if(s.length) partes.push(`De ${diaCurto(s[0].data)} a ${diaCurto(s[s.length-1].data)}`);
   else partes.push('Sem dados no período');
   if(f.multi&&EVO_M==='inv') partes.push('toda a conta');
+  if(EVO_M==='fat') partes.push('só as campanhas de venda');
   if(EVO_M==='cpr'&&pts.some(p=>!p.res)) partes.push(`${unid}s sem ${resUnit} ficam em branco`);
   el('evoSub').textContent=partes.join(' · ');
 
   /* Total do periodo em destaque, em cima da curva: e o numero que a
      pessoa procura antes de olhar o desenho. */
   const tRes=pts.reduce((a,p)=>a+p.res,0), tInv=pts.reduce((a,p)=>a+p.inv,0),
-    tInvConta=pts.reduce((a,p)=>a+p.invConta,0);
+    tInvConta=pts.reduce((a,p)=>a+p.invConta,0), tFat=pts.reduce((a,p)=>a+p.fat,0);
   el('evoTot').innerHTML=!pts.length?''
-    : EVO_M==='res'?`<b>${cu(tRes,'num','evoRes')}</b><span>${minusc(f.rotulo)} no período</span>`
+    : EVO_M==='res'?`<b>${cu(tRes,'num','evoRes')}</b><span>${minusc(f.rotulo)} no período</span>${
+        f.temFat&&tFat>0?`<em>${brl(tFat)} em vendas</em>`:''}`
     : EVO_M==='inv'?`<b>${cu(tInvConta,'brl','evoInv')}</b><span>investidos no período</span>`
+    : EVO_M==='fat'?`<b>${cu(tFat,'brl','evoFat')}</b><span>em vendas no período</span>${
+        tFat>0&&tInv>0?`<em>retorno de ${brl(tFat/tInv)} para cada R$ 1</em>`:''}`
     : tRes?`<b>${cu(tInv/tRes,'brl','evoCpr')}</b><span>em média, cada ${resUnit}</span>`
     : `<b>—</b><span>sem ${resUnit} no período</span>`;
 
@@ -1584,11 +1625,11 @@ function renderEvolucao(s){
     let i=-1,alvo=null;
     dados.forEach((v,j)=>{
       if(v==null||v<=0) return;
-      if(alvo==null||(EVO_M==='res'?v>alvo:v<alvo)){alvo=v;i=j;}
+      if(alvo==null||(EVO_M==='cpr'?v<alvo:v>alvo)){alvo=v;i=j;}
     });
-    if(i>=0) pico={i,texto:EVO_M==='res'
-      ? `${semana?'melhor semana':'melhor dia'} · ${num(alvo)}`
-      : `mais barato · ${brl(alvo)}`};
+    if(i>=0) pico={i,texto:EVO_M==='cpr'
+      ? `mais barato · ${brl(alvo)}`
+      : `${semana?'melhor semana':'melhor dia'} · ${EVO_M==='fat'?brl(alvo):num(alvo)}`};
   }
 
   const cv=el('chEvo');
@@ -1622,8 +1663,10 @@ function renderEvolucao(s){
             label:c=>c.parsed.y==null?'sem '+resUnit:fmt(c.parsed.y),
             afterLabel:c=>{
               const p=pts[c.dataIndex];
-              if(EVO_M==='res') return p.res?'custo de '+brl(p.inv/p.res)+' cada':'';
+              if(EVO_M==='res') return p.res?['custo de '+brl(p.inv/p.res)+' cada']
+                .concat(f.temFat&&p.fat?[brl(p.fat)+' em vendas']:[]):'';
               if(EVO_M==='cpr') return p.res?num(p.res)+' '+minusc(f.rotulo):'';
+              if(EVO_M==='fat') return p.res?num(p.res)+' '+minusc(p.res===1?singular(f.rotulo):f.rotulo):'';
               return '';
             }}}},
       scales:{
@@ -1641,15 +1684,23 @@ function renderEvolucao(s){
 /* Tabela gemea do grafico: os mesmos numeros sem precisar passar o mouse. */
 function renderTabelaEvo(pts,f,semana){
   const t=el('tblEvo');
+  /* Tipo Vendas com faturamento (04/12/2026): o investido passa a ser o das
+     campanhas de venda (a linha fecha: investido / compras = custo) e entra
+     a coluna do valor das compras. Sem retorno por dia: com R$ 8 investidos
+     num dia, uma venda dava "retorno de R$ 52", que engana; o retorno fica
+     no total do periodo. No celular o custo sai, senao nao cabe. */
+  const fat=!!f.temFat;
   t.querySelector('thead').innerHTML=`<tr><th>${semana?'Semana de':'Dia'}</th>
-    <th class="num">Investido</th><th class="num">${f.rotulo}</th>
-    <th class="num">Custo de cada ${minusc(singular(f.rotulo))}</th></tr>`;
+    <th class="num">${fat?'Investido nas vendas':'Investido'}</th><th class="num">${f.rotulo}</th>
+    <th class="num${fat?' so-pc':''}">Custo de cada ${minusc(singular(f.rotulo))}</th>${
+    fat?'<th class="num">Faturamento</th>':''}</tr>`;
   t.querySelector('tbody').innerHTML=[...pts].reverse().map(p=>`<tr>
     <td class="nome">${p.rot}</td>
-    <td class="num" data-r="Investido">${brl(p.invConta)}</td>
+    <td class="num" data-r="Investido">${brl(fat?p.inv:p.invConta)}</td>
     <td class="num" data-r="${f.rotulo}">${num(p.res)}</td>
-    <td class="num" data-r="Custo">${p.res?brl(p.inv/p.res):'—'}</td></tr>`).join('')
-    ||`<tr><td colspan="4"><div class="vazio">Sem dados no período.</div></td></tr>`;
+    <td class="num${fat?' so-pc':''}" data-r="Custo">${p.res?brl(p.inv/p.res):'—'}</td>${fat?`
+    <td class="num" data-r="Faturamento">${p.fat>0?brl(p.fat):'—'}</td>`:''}</tr>`).join('')
+    ||`<tr><td colspan="${fat?5:4}"><div class="vazio">Sem dados no período.</div></td></tr>`;
 }
 
 /* Campanhas e anuncios: a API entrega agregado do periodo inteiro.
@@ -1665,6 +1716,7 @@ function campanhasNoFiltro(){
       rotulo_resultado:l.rotulo_resultado,grupo:l.grupo,grupo_nome:l.grupo_nome};
     a.investimento+=l.investimento;
     a.resultados+=l.resultados;
+    if(l.faturamento!=null) a.faturamento=(a.faturamento||0)+l.faturamento;
     m.set(l.nome,a);
   }
   // Campanha com resultado e sem gasto no periodo (conversa que chegou
@@ -1705,7 +1757,8 @@ function renderCampanhas(){
     const rot=x.rotulo_resultado||rotulo();
     // a unidade sempre vai no HTML; na tela grande so aparece quando a
     // tabela mistura tipos (senao o cabecalho ja diz), no celular sempre
-    const cel=`${num(res)} <span class="un${misto?'':' so-cel'}">${rot.toLowerCase()}</span>`;
+    const cel=`${num(res)} <span class="un${misto?'':' so-cel'}">${rot.toLowerCase()}</span>${
+      x.faturamento>0?`<span class="fat-c">${brl(x.faturamento)} em vendas</span>`:''}`;
     return `<tr>
       <td class="nome${sub?' sub':''}" title="${String(x.nome).replace(/"/g,'&quot;')}">${nomeCampanha(x.nome)}</td>
       <td class="num" data-r="Investido">${brl(inv)}</td>
@@ -1727,7 +1780,8 @@ function renderCampanhas(){
       const st=(DADOS.status_grupos||{})[p.id];
       const pausado=st&&st.ativas===0?'<span class="tag-off">pausado</span>':'';
       const cab=`<tr class="grp"><td colspan="4">${p.nome}${pausado}
-        <span class="gv">${brl(p.investimento)} · ${num(p.resultados)} ${p.rotulo_resultado.toLowerCase()}</span></td></tr>`;
+        <span class="gv">${brl(p.investimento)} · ${num(p.resultados)} ${p.rotulo_resultado.toLowerCase()}${
+          p.faturamento>0?' · '+brl(p.faturamento)+' em vendas':''}</span></td></tr>`;
       return cab+doGrupo.map(x=>linha(x,doGrupo.length>1)).join('');
     }).join('');
   }else{
@@ -2767,7 +2821,7 @@ function renderLojaFaturamento(){
    página. A senha deriva a chave — sem ela não há nada legível
    para ler no código-fonte nem para baixar por URL.
    ============================================================ */
-const PACOTE = {"salt":"TYJUj3bllROh2rb3u0Y/Sw==","iv":"/FIe4TD9W7VLtYmL","dados":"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"};
+const PACOTE = {"salt":"T7n3DOdBrti7KryUTqvVPQ==","iv":"WK9oaitvMiezr4yY","dados":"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"};
 let COFRE = null;   // dados decifrados, preenchido após a senha correta
 
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
