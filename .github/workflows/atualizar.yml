@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '15 * * * *'
   workflow_dispatch:        # permite rodar na mão pelo painel do GitHub
+    inputs:
+      coleta_inicio:
+        description: 'Instagram: carga inicial (30 dias). Marque só na 1ª rodada, depois do SQL da coleta.'
+        type: boolean
+        default: false
 
 # Necessário para o passo de commit conseguir escrever no repositório.
 permissions:
@@ -58,6 +63,24 @@ jobs:
           node scripts/meta/vsl-retencao.js || echo "::warning::A retenção da VSL não veio nesta rodada. A página dela segue com os últimos dados bons."
           echo "::endgroup::"
           exit $falhou
+
+      # Coleta diária do Instagram dos clientes que têm "instagram_id" em scripts/dados/clientes.json
+      # (seguidores, visitas ao perfil, alcance...). Grava no Supabase pela função relatorio.salvar_instagram,
+      # protegida pelo Secret RELATORIO_COLETA_CHAVE. Sem o Secret o passo só avisa e segue. Falha aqui não
+      # mexe nos relatórios (continue-on-error), igual à VSL. Pega 3 dias (anteontem, ontem e hoje); a carga de 30 dias é a
+      # rodada manual com "coleta_inicio" marcado.
+      - name: Coletar Instagram
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_API_VERSION: v21.0
+          RELATORIO_COLETA_CHAVE: ${{ secrets.RELATORIO_COLETA_CHAVE }}
+          COLETA_INICIO: ${{ github.event.inputs.coleta_inicio }}
+        run: |
+          flag=""
+          if [ "$COLETA_INICIO" = "true" ]; then flag="--inicio"; fi
+          node scripts/meta/salvar-instagram.js $flag
 
       - name: Gerar as páginas protegidas
         env:

@@ -381,6 +381,35 @@ td.sub{padding-left:26px;}
 @keyframes fuCresce{from{transform:scaleX(0);opacity:.2}to{transform:scaleX(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.fu-barra{animation:none;}}
 
+/* ---- Loja: vendas pelo WhatsApp, visita ao perfil, faturamento, Instagram (03/12/2026) ---- */
+.kpis.ev{margin-bottom:16px;}
+.kpis.dois.tres{grid-template-columns:repeat(3,minmax(0,1fr));}
+.ev-aviso{padding:22px;text-align:center;font-size:12.5px;font-weight:600;color:var(--text2);line-height:1.7;}
+.ev-lado{display:flex;flex-direction:column;justify-content:center;gap:8px;}
+.ev-lado-t{font-size:15px;font-weight:800;line-height:1.4;color:var(--light);}
+.ev-card{margin-bottom:16px;}
+.tbl-rola{overflow-x:auto;}
+.tbl-rola table{min-width:560px;}
+.tbl-rola td.nome{white-space:nowrap;}
+.tbl-rola #tblFat{min-width:700px;}
+.ev-grafico{margin-top:18px;}
+.vd-leg i.cinza{border-top:3px solid rgba(255,255,255,0.4);}
+.fat-aviso{margin-bottom:16px;padding:12px 14px;border-radius:12px;font-size:13px;font-weight:800;
+  color:var(--yellow);background:rgba(250,204,21,0.08);border:1px solid rgba(250,204,21,0.28);}
+.fat-aviso[hidden]{display:none;}
+.fat-form{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;}
+.fat-form label{display:block;font-size:11px;font-weight:700;color:var(--text2);margin-bottom:6px;}
+.fat-mes{height:48px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,0.04);
+  border:1px solid var(--border2);color:#fff;font-family:'Montserrat',sans-serif;font-size:14px;font-weight:700;
+  color-scheme:dark;}
+.fat-mes option{background:var(--bg2);}
+.fat-form .pj-campo{height:48px;}
+.fat-form .pj-campo input{padding:0;}
+.fat-form .pj-campo:focus-within{border-color:var(--lilac);box-shadow:0 0 0 2px rgba(168,85,247,.35);}
+.fat-form .bt-anotar{height:48px;}
+.fat-form .bt-anotar:disabled{opacity:.6;cursor:default;}
+#fatMsg{margin:10px 0 0;}
+
 /* ---------- celular ----------
    Abaixo de 620px o relatorio vira um app: periodo numa linha que desliza,
    numero principal grande no topo, campanhas em cartoes de 3 colunas,
@@ -524,6 +553,35 @@ td.sub{padding-left:26px;}
   .fab[hidden]{display:none;}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 32px);}
   .foot{margin-top:32px;}
+}
+/* loja (vendas, perfil, faturamento, Instagram) no celular */
+@media(max-width:620px){
+  .kpis.dois.tres{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .kpis.dois.tres .kpi:last-child:nth-child(odd){grid-column:1/-1;}
+  .kpis.ev .kpi:not(.hero) .kpi-v{font-size:20px;overflow-wrap:anywhere;}
+  .ev-lado-t{font-size:14px;}
+  .ev-aviso{padding:18px 8px;}
+  .fat-form{flex-direction:column;align-items:stretch;gap:12px;}
+  .fat-form>*{width:100%;}
+  .fat-mes{width:100%;font-size:16px;}
+  .fat-form .pj-campo{width:100%;}
+  .fat-form .pj-campo input{width:100%;font-size:18px;}
+  .fat-form .bt-anotar{display:block;width:100%;min-height:48px;}
+  /* tabelas das secoes novas: cada linha vira um cartao, sem rolagem lateral */
+  .tbl-rola{overflow-x:visible;}
+  .tbl-rola table,.tbl-rola tbody,.tbl-rola #tblFat{display:block;min-width:0;width:100%;}
+  .tbl-rola thead{display:none;}
+  .tbl-rola tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;
+    padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.07);}
+  .tbl-rola tbody tr:first-child{padding-top:4px;}
+  .tbl-rola tbody tr:last-child{border-bottom:0;padding-bottom:0;}
+  .tbl-rola tbody tr:hover{background:none;}
+  .tbl-rola #tblFat tbody tr{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .tbl-rola tbody td,.tbl-rola tbody td.num{display:block;border:0;padding:0;text-align:left;
+    font-size:14px;font-weight:800;overflow-wrap:anywhere;}
+  .tbl-rola tbody td.nome{grid-column:1/-1;font-size:14px;white-space:normal;}
+  .tbl-rola tbody td[data-r]::before{content:attr(data-r);display:block;font-size:10px;font-weight:700;
+    color:var(--text);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;line-height:1.3;}
 }
 </style>
 </head>
@@ -692,6 +750,44 @@ td.sub{padding-left:26px;}
       <div class="aviso" id="avisoCamp"></div>
     </div>
 
+    <!-- LOJA (03/12/2026): vendas pelo WhatsApp (CRM), campanha de visita ao perfil,
+         faturamento do mes e Instagram. Cada secao so aparece para o cliente que tem a
+         marca no clientes.json (crm, faturamento, instagram_id). -->
+    <div id="secVendasCrm" style="display:none;" data-estado="carregando">
+      <div class="sec-t">Vendas pelo WhatsApp</div>
+      <div id="evCorpo"></div>
+    </div>
+
+    <div id="secPerfil" style="display:none;" data-estado="carregando">
+      <div class="sec-t">Campanha de visita ao perfil</div>
+      <div id="pfCorpo"></div>
+    </div>
+
+    <div id="secFaturamento" style="display:none;" data-estado="carregando">
+      <div class="sec-t">Faturamento da loja</div>
+      <div class="card ev-card" id="fatCard" hidden>
+        <div class="fat-aviso" id="fatAviso" role="status" hidden></div>
+        <form class="fat-form" id="fatForm" novalidate>
+          <div>
+            <label for="fatMes">Mês</label>
+            <select class="fat-mes" id="fatMes"></select>
+          </div>
+          <div>
+            <label for="fatValor">Faturamento do mês</label>
+            <div class="pj-campo"><span>R$</span><input id="fatValor" type="text" inputmode="decimal" autocomplete="off"></div>
+          </div>
+          <button class="bt-anotar" id="fatSalvar" type="submit">Salvar faturamento</button>
+        </form>
+        <div class="rg-msg" id="fatMsg" role="alert"></div>
+      </div>
+      <div id="fatCorpo"></div>
+    </div>
+
+    <div id="secInstagram" style="display:none;" data-estado="carregando">
+      <div class="sec-t">Instagram</div>
+      <div id="igCorpo"></div>
+    </div>
+
     <div class="foot">
       <div>VÉRTICE ASSESSORIA · Dashboard de tráfego</div>
       <div id="fAtual"></div>
@@ -837,6 +933,7 @@ async function iniciar(){
     montarCabecalho();
     prepararFiltro();
     prepararRegistro();      // "Do WhatsApp ao contrato", so para quem tem registro
+    prepararLoja();          // vendas pelo WhatsApp, perfil, faturamento e Instagram, so para quem tem as marcas
     aplicar('ontemhoje');    // abre em ontem + hoje (pedido do Patrick, 13/11/2026)
 
     progresso(100,'PRONTO');
@@ -882,6 +979,7 @@ async function atualizarDados(){
     const antes=DADOS.periodo_disponivel?.atualizado_em;
     novo._cfg=cli;
     carregarRegistro();          // anotacoes feitas em outro aparelho
+    carregarLoja();              // vendas, faturamento e Instagram da loja
 
     const filtro={...FILTRO};
     DADOS=novo;
@@ -1053,6 +1151,7 @@ function render(){
   LINHAS=montarLinhas();   // campanha x dia, com as conversas anotadas pelo cliente
   renderKPIs(s); renderEvolucao(s);
   renderCampanhas(); renderVendas();
+  renderLoja();
   animarNumeros();
 }
 
@@ -2187,6 +2286,447 @@ function prepararRegistro(){
   el('regForm').addEventListener('submit',e=>{ e.preventDefault(); salvarDia(); });
   renderVendas();
   carregarRegistro();
+}
+
+/* ============================================================
+   LOJA NO RELATORIO (03/12/2026; primeira cliente: Ella Vesty)
+
+   Quatro secoes que so aparecem para o cliente com a marca no
+   clientes.json:
+     crm            -> Vendas pelo WhatsApp + Campanha de visita ao perfil
+     faturamento    -> Faturamento da loja (a cliente lanca o mes)
+     instagram_id   -> Instagram
+   Os dados vem do Supabase central (schema "relatorio"), pelas mesmas
+   funcoes e pela mesma chave do registro diario (ver
+   relatorios-online/supabase/evolucao-loja.sql). Quem nao tem a marca
+   nao chama nada nem ve nada: o relatorio fica como sempre foi.
+
+   Periodo: as secoes seguem o filtro de cima. O faturamento e por mes
+   (nao segue o filtro), e o "passou pelo WhatsApp" de cada mes usa as
+   vendas do mes inteiro.
+   ============================================================ */
+const MESES_NOME=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const MESES_CURTO=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const EVO={ligado:{crm:false,fat:false,ig:false},vendas:null,meses:null,ig:null,
+  erro:{},carregado:{},preenchido:false,igM:'seguidores'};
+const MSG_LOJA={
+  'sem-chave':'Para ver esta seção, abra o relatório pelo link de acesso.',
+  'carregando':'Carregando…',
+  'erro':'Não deu para carregar esta seção agora. Atualize a página em alguns minutos.'};
+
+const nomeMes=ym=>{const [a,m]=ym.split('-').map(Number);return `${MESES_NOME[m-1]} de ${a}`;};
+const curtoMes=ym=>{const [a,m]=ym.split('-').map(Number);return `${MESES_CURTO[m-1]}/${String(a).slice(2)}`;};
+const somaMes=(ym,n)=>{const [a,m]=ym.split('-').map(Number);const t=a*12+(m-1)+n;
+  return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`;};
+const dataIso=x=>String(x.data).slice(0,10);
+
+/* [de, ate] do filtro, em ordem (se o usuario inverter as datas, ordena) */
+function limitesDoFiltro(){
+  if(!FILTRO.de||!FILTRO.ate) return ['0000-00-00','9999-99-99'];
+  return FILTRO.de<=FILTRO.ate?[FILTRO.de,FILTRO.ate]:[FILTRO.ate,FILTRO.de];
+}
+function noFiltro(lista){
+  const [de,ate]=limitesDoFiltro();
+  return (lista||[]).filter(x=>{const d=dataIso(x);return d>=de&&d<=ate;});
+}
+const somar=(lista,campo)=>lista.reduce((a,x)=>a+Number(x[campo]||0),0);
+const dinheiroOuTraco=v=>v==null||!isFinite(v)?'—':brl(v);
+
+/* "45.000,50", "45000,5", "45000.5" ou "R$ 45000" -> numero; texto que nao for numero (ou "45,000", duvidoso) -> NaN */
+function lerDinheiro(t){
+  let s=String(t||'').replace(/R\$|\s/g,'');
+  if(!s||!/^[\d.,]+$/.test(s)) return NaN;
+  // "45,000" (virgula e exatamente 3 digitos no fim): pode ser 45 mil (ponto de milhar errado) ou 45 com 3 casas; recusa em vez de adivinhar
+  if(/,\d{3}$/.test(s)) return NaN;
+  if(s.includes(',')){
+    // "1,234.56" (ponto depois da virgula) ou mais de uma virgula: formato duvidoso, recusa em vez de adivinhar
+    if(s.split(',').length>2||s.slice(s.indexOf(',')).includes('.')) return NaN;
+    s=s.replace(/\./g,'').replace(',','.');
+  }else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
+  const n=Number(s);
+  return isFinite(n)?n:NaN;
+}
+
+function prepararLoja(){
+  const c=DADOS._cfg||{};
+  EVO.ligado={crm:!!c.crm,fat:!!c.faturamento,ig:!!c.instagram_id};
+  const l=EVO.ligado;
+  el('secVendasCrm').style.display=l.crm?'':'none';
+  el('secPerfil').style.display=l.crm?'':'none';
+  el('secFaturamento').style.display=l.fat?'':'none';
+  el('secInstagram').style.display=l.ig?'':'none';
+  if(!l.crm&&!l.fat&&!l.ig) return;
+  if(l.fat) montarFormularioFaturamento();
+  if(l.ig) el('igCorpo').addEventListener('click',e=>{
+    const b=e.target.closest('#igBtns .seg-b'); if(!b) return;
+    EVO.igM=b.dataset.m; renderLojaInstagram();
+  });
+  carregarLoja();
+}
+
+/* ler_vendas e ler_instagram devolvem uma linha por dia (vendas: tres por dia) e o
+   Supabase corta a resposta em 1000 linhas. Entao a leitura e feita em janelas de
+   ate 300 dias (p_desde/p_ate, sem buraco e sem sobreposicao) e os resultados sao
+   juntados. Se uma janela falhar, a leitura inteira falha: nunca dado pela metade.
+   Comeca no 1o dia do mes de 13 meses atras (a faixa que o faturamento aceita) ou no
+   1o dia dos anuncios, o que for mais antigo. */
+const JANELA_DIAS=300;
+function janelasDeLeitura(){
+  const hoje=hojeLocal();
+  let de=somaMes(hoje.slice(0,7),-13)+'-01';
+  const s=(DADOS.serie_diaria||[])[0];
+  if(s&&s.data<de) de=s.data;
+  const fim=addDias(hoje,1), janelas=[];
+  for(let a=de; a<=fim; a=addDias(a,JANELA_DIAS)){
+    const b=addDias(a,JANELA_DIAS-1);
+    janelas.push({p_desde:a,p_ate:b<fim?b:fim});
+  }
+  return janelas;
+}
+async function lerEmJanelas(funcao){
+  const partes=await Promise.all(janelasDeLeitura().map(j=>chamarRegistro(funcao,j)));
+  return partes.flatMap(x=>x||[]);
+}
+
+async function carregarLoja(){
+  const l=EVO.ligado;
+  if(!l.crm&&!l.fat&&!l.ig) return;
+  if(!chaveDoRelatorio()){ renderLoja(); return; }
+  const pega=async(k,funcao,leitura)=>{
+    try{
+      EVO[k]=await leitura();
+      EVO.erro[k]=null;
+    }catch(e){
+      console.warn('loja ('+funcao+'):',e.message);
+      // numa releitura que falha, fica o ultimo dado bom; so a 1a leitura vira aviso
+      if(EVO[k]==null) EVO.erro[k]=e.message;
+    }
+    EVO.carregado[k]=true;
+  };
+  const tarefas=[];
+  if(l.crm||l.fat) tarefas.push(pega('vendas','ler_vendas',()=>lerEmJanelas('ler_vendas')));
+  if(l.fat) tarefas.push(pega('meses','ler_meses',async()=>(await chamarRegistro('ler_meses',{}))||[]));
+  if(l.ig) tarefas.push(pega('ig','ler_instagram',()=>lerEmJanelas('ler_instagram')));
+  await Promise.all(tarefas);
+  renderLoja();
+}
+
+/* Poe o aviso no lugar da secao (sem chave, carregando ou erro) e devolve false;
+   com tudo certo devolve true e a secao desenha o corpo. */
+function estadoLoja(secao,corpo,chaves,suave){
+  let estado='ok';
+  if(!chaveDoRelatorio()) estado='sem-chave';
+  else if(chaves.some(k=>!EVO.carregado[k])) estado='carregando';
+  else if(!suave&&chaves.some(k=>EVO.erro[k])) estado='erro';
+  el(secao).dataset.estado=estado;
+  if(estado!=='ok') el(corpo).innerHTML=`<div class="card"><div class="ev-aviso">${MSG_LOJA[estado]}</div></div>`;
+  return estado==='ok';
+}
+
+function renderLoja(){
+  const l=EVO.ligado;
+  if(!l.crm&&!l.fat&&!l.ig) return;
+  destruir('lojaIg'); destruir('lojaFat');
+  if(l.crm){ renderLojaVendas(); renderLojaPerfil(); }
+  if(l.fat) renderLojaFaturamento();
+  if(l.ig) renderLojaInstagram();
+  animarNumeros();
+}
+
+const cartaoLoja=(id,rot,val,sub,hero)=>`<div class="kpi${hero?' hero':''}" id="${id}"><div class="kpi-l">${rot}</div>
+  <div class="kpi-v">${val}</div><div class="kpi-f">${sub}</div></div>`;
+
+/* ---------- Vendas pelo WhatsApp ---------- */
+const ORIGENS=[{g:'anuncio',nome:'Anúncio'},{g:'bio',nome:'Bio site'},{g:'outras',nome:'Outras'}];
+
+function renderLojaVendas(){
+  if(!estadoLoja('secVendasCrm','evCorpo',['vendas'])) return;
+  const v=noFiltro(EVO.vendas);
+  const tot=l=>({at:somar(l,'atendimentos'),orc:somar(l,'orcamentos'),vendas:somar(l,'vendas'),valor:somar(l,'valor')});
+  const T=tot(v);
+  const an=tot(v.filter(x=>x.grupo==='anuncio'));
+
+  /* Retorno e custo por cliente: so vendas de ORIGEM anuncio contra o
+     investimento dos anuncios de WhatsApp ('mensagens').
+     A campanha de visita ao perfil fica de fora (tem bloco proprio). */
+  const invMsg=somar(noFiltro(DADOS.campanhas_por_dia).filter(x=>x.grupo==='mensagens'),'investimento');
+  const temAnuncio=an.vendas>0;
+  const retorno=temAnuncio&&invMsg>0?an.valor/invMsg:null;
+  const custo=temAnuncio&&invMsg>0?invMsg/an.vendas:null;
+
+  const kpis=`<div class="kpis ev">
+    ${cartaoLoja('evVendas','Vendas',cu(T.vendas,'num','evV'),`${num(T.at)} ${T.at===1?'atendimento':'atendimentos'} no período`,true)}
+    ${cartaoLoja('evValor','Valor vendido',cu(T.valor,'brl','evVal'),'soma das vendas do período')}
+    ${cartaoLoja('evTicket','Ticket médio',T.vendas?cu(T.valor/T.vendas,'brl','evTk'):'—','valor vendido ÷ vendas')}
+    ${cartaoLoja('evConv','Conversão',pct(T.vendas,T.at),'vendas ÷ atendimentos')}
+  </div>`;
+  const retornos=`<div class="kpis dois tres ev">
+    ${cartaoLoja('evRetorno','Retorno do anúncio',retorno==null?'—':cu(retorno,'brl','evRet'),
+      retorno==null?'aparece quando houver venda do anúncio':'em vendas para cada R$ 1 investido nos anúncios de WhatsApp')}
+    ${cartaoLoja('evCusto','Custo por cliente',custo==null?'—':cu(custo,'brl','evCus'),
+      custo==null?'aparece quando houver venda do anúncio':'investido nos anúncios de WhatsApp ÷ vendas que vieram deles')}
+    <div class="kpi ev-lado" id="evTodas"><div class="ev-lado-t">Todas as origens: ${num(T.vendas)} ${T.vendas===1?'venda':'vendas'}, ${brl(T.valor)}</div>
+      <div class="kpi-f">o retorno e o custo por cliente contam só as vendas do anúncio</div></div>
+  </div>`;
+
+  const linhas=ORIGENS.map(o=>{
+    const x=tot(v.filter(r=>r.grupo===o.g));
+    return `<tr data-origem="${o.g}"><td class="nome">${o.nome}</td><td class="num" data-r="Atendimentos">${num(x.at)}</td>
+      <td class="num" data-r="Orçamentos">${num(x.orc)}</td><td class="num" data-r="Vendas">${num(x.vendas)}</td>
+      <td class="num" data-r="Valor">${brl(x.valor)}</td><td class="num" data-r="Conversão">${pct(x.vendas,x.at)}</td></tr>`;
+  }).join('');
+  const tabela=`<div class="card ev-card"><div class="card-t">Vendas por origem</div>
+    <div class="card-s">de onde vieram os atendimentos do período</div>
+    <div class="tbl-rola"><table id="tblOrigem"><thead><tr>
+      <th>Origem</th><th class="num">Atendimentos</th><th class="num">Orçamentos</th>
+      <th class="num">Vendas</th><th class="num">Valor</th><th class="num">Conversão</th>
+    </tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+
+  const etapas=[{nome:'Atendimentos',n:T.at},{nome:'Orçamentos',n:T.orc},{nome:'Vendas',n:T.vendas}];
+  const funil=etapas.map((e,i)=>{
+    const larg=T.at?Math.max(e.n?4:0,Math.min(100,e.n/T.at*100)):0;
+    const passo=i?`<div class="fu-passo"><span>↓ <b>${pct(e.n,etapas[i-1].n)}</b> do passo anterior</span></div>`:'';
+    return `${passo}<div class="fu-etapa">
+      <div class="fu-topo">
+        <div class="fu-nome">${e.nome}${i?`<small>${pct(e.n,T.at)} do início</small>`:''}</div>
+        <div class="fu-num">${cu(e.n,'num','evf'+i)}</div>
+      </div>
+      <div class="fu-trilho"><div class="fu-barra" style="--w:${larg.toFixed(1)}%;--i:${i}"></div></div>
+    </div>`;
+  }).join('');
+  const cartaoFunilLoja=`<div class="card fv-card">
+    <div class="fv-h">
+      <div><div class="card-t">Do atendimento à venda</div>
+        <div class="card-s">quantos passaram de uma etapa para a outra</div></div>
+      <div class="fv-total"><b>${pct(T.vendas,T.at)}</b><span>dos atendimentos<br>viraram venda</span></div>
+    </div>
+    <div class="fu-corpo" id="evFunil">${funil}</div>
+  </div>`;
+
+  el('evCorpo').innerHTML=kpis+retornos+tabela+cartaoFunilLoja;
+}
+
+/* ---------- Campanha de visita ao perfil ---------- */
+/* Seguidores ganhos no periodo: soma dos novos de cada dia; sem isso, a diferenca entre o ultimo e o primeiro dia */
+function seguidoresGanhos(){
+  if(!EVO.ig) return null;
+  const l=noFiltro(EVO.ig);
+  if(!l.length) return null;
+  const novos=l.filter(x=>x.novos_seguidores!=null);
+  if(novos.length) return somar(novos,'novos_seguidores');
+  const s=l.filter(x=>x.seguidores!=null);
+  return s.length>1?s.at(-1).seguidores-s[0].seguidores:null;
+}
+
+function renderLojaPerfil(){
+  const chaves=['vendas'].concat(EVO.ligado.ig?['ig']:[]);
+  if(!estadoLoja('secPerfil','pfCorpo',chaves,true)) return;
+  const camp=noFiltro(DADOS.campanhas_por_dia).filter(x=>x.grupo==='perfil');
+  const inv=somar(camp,'investimento'), visitas=somar(camp,'resultados');
+  const ganhos=seguidoresGanhos();
+  const bio=EVO.vendas?noFiltro(EVO.vendas).filter(x=>x.grupo==='bio'):null;
+  const nBio=bio?somar(bio,'vendas'):null;
+  el('pfCorpo').innerHTML=`<div class="kpis dois tres ev">
+    ${cartaoLoja('pfInvest','Investido',cu(inv,'brl','pfI'),'só a campanha de visita ao perfil')}
+    ${cartaoLoja('pfVisitas','Visitas ao perfil',cu(visitas,'num','pfV'),'registradas pelo Gerenciador de Anúncios')}
+    ${cartaoLoja('pfCusto','Custo por visita',visitas?cu(inv/visitas,'brl','pfC'):'—','investido ÷ visitas ao perfil')}
+    ${cartaoLoja('pfSeg','Seguidores ganhos',ganhos==null?'—':cu(ganhos,'num','pfS'),'no período, segundo o Instagram')}
+    ${cartaoLoja('pfCliques','Cliques no “Faça seu pedido”',bio?cu(somar(bio,'cliques'),'num','pfCl'):'—','no bio site, no período')}
+    ${cartaoLoja('pfBio','Vendas pelo bio site',nBio==null?'—':cu(nBio,'num','pfB'),
+      nBio==null?'':`${brl(somar(bio,'valor'))} vendidos · fora do retorno do anúncio`)}
+  </div>`;
+}
+
+/* ---------- Grafico de linha das secoes novas (mesmo estilo do grafico de vendas) ---------- */
+function graficoLinhaLoja(nome,canvasId,rotulos,dados,opc){
+  destruir(nome);
+  const cv=el(canvasId); if(!cv) return;
+  const g=cv.getContext('2d').createLinearGradient(0,0,0,300);
+  g.addColorStop(0,'rgba(168,85,247,0.42)'); g.addColorStop(0.65,'rgba(168,85,247,0.08)'); g.addColorStop(1,'rgba(168,85,247,0)');
+  const fmt=v=>opc.dinheiro?brl(v):num(v);
+  CHARTS[nome]=new Chart(cv,{
+    type:'line',
+    data:{labels:rotulos,datasets:[{label:opc.rotulo,data:dados,
+      borderColor:'#B57BFF',backgroundColor:g,fill:true,borderWidth:3,spanGaps:true,
+      cubicInterpolationMode:'monotone',borderCapStyle:'round',borderJoinStyle:'round',
+      pointRadius:dados.length>40?0:4,pointHoverRadius:7,pointBackgroundColor:'#C4B5FD',
+      pointBorderColor:'#0B0920',pointBorderWidth:2,pointHitRadius:14}]},
+    plugins:[revelar,brilho,crossHair],
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      interaction:{mode:'index',intersect:false},
+      layout:{padding:{top:10,right:4}},
+      plugins:{legend:{display:false},
+        tooltip:{backgroundColor:'rgba(11,9,32,0.96)',borderColor:'rgba(168,85,247,0.3)',borderWidth:1,
+          titleColor:'rgba(255,255,255,0.6)',bodyColor:'#fff',
+          titleFont:{family:'Montserrat',size:11,weight:'600'},bodyFont:{family:'Montserrat',size:13,weight:'700'},
+          padding:12,cornerRadius:8,displayColors:false,
+          callbacks:{label:c=>c.parsed.y==null?'sem leitura':opc.rotulo+': '+fmt(c.parsed.y)}}},
+      scales:{
+        x:{grid:{display:false},border:{color:'rgba(255,255,255,0.10)'},
+          ticks:{color:'rgba(255,255,255,0.38)',font:{family:'Montserrat',size:10,weight:'600'},
+            maxRotation:0,autoSkip:true,maxTicksLimit:8}},
+        y:{beginAtZero:!!opc.zero,border:{display:false},grid:{color:'rgba(255,255,255,0.06)'},
+          ticks:{color:'rgba(255,255,255,0.38)',font:{family:'Montserrat',size:10},maxTicksLimit:5,
+            precision:0,callback:v=>opc.dinheiro?brlCurto(v):num(v)}}}}
+  });
+  animarRevelar(CHARTS[nome],1200);
+}
+
+/* ---------- Instagram ---------- */
+const IG_METRICAS={
+  seguidores:{campo:'seguidores',titulo:'Seguidores por dia',rotulo:'Seguidores',zero:false},
+  visitas:{campo:'visitas_perfil',titulo:'Visitas ao perfil por dia',rotulo:'Visitas ao perfil',zero:true},
+  alcance:{campo:'alcance',titulo:'Alcance por dia',rotulo:'Alcance',zero:true},
+};
+
+function renderLojaInstagram(){
+  destruir('lojaIg');
+  if(!estadoLoja('secInstagram','igCorpo',['ig'])) return;
+  const todas=EVO.ig||[];
+  const comSeg=todas.filter(x=>x.seguidores!=null);
+  const ultimo=comSeg.at(-1);
+  const per=noFiltro(todas);
+  const ganhos=seguidoresGanhos();
+  const visitas=per.filter(x=>x.visitas_perfil!=null);
+  const M=IG_METRICAS[EVO.igM]||IG_METRICAS.seguidores;
+  const b=(m,t)=>`<button class="seg-b ${EVO.igM===m?'on':''}" data-m="${m}" role="tab" aria-selected="${EVO.igM===m}">${t}</button>`;
+  el('igCorpo').innerHTML=`<div class="kpis dois tres ev">
+      ${cartaoLoja('igHoje','Seguidores hoje',ultimo?cu(ultimo.seguidores,'num','igH'):'—',ultimo?`leitura de ${diaCurto(dataIso(ultimo))}`:'ainda sem leitura do Instagram')}
+      ${cartaoLoja('igGanhos','Ganhos no período',ganhos==null?'—':cu(ganhos,'num','igG'),'seguidores novos no período escolhido')}
+      ${cartaoLoja('igVisitas','Visitas ao perfil',visitas.length?cu(somar(visitas,'visitas_perfil'),'num','igV'):'—','no período escolhido')}
+    </div>
+    <div class="card ev-card">
+      <div class="evo-h">
+        <div><div class="card-t">${M.titulo}</div>
+          <div class="card-s">${per.length?`De ${diaCurto(dataIso(per[0]))} a ${diaCurto(dataIso(per.at(-1)))}`:'Nenhuma leitura neste período'}</div></div>
+        <div class="seg" id="igBtns" role="tablist" aria-label="O que mostrar no gráfico do Instagram">
+          ${b('seguidores','Seguidores')}${b('visitas','Visitas<span class="sm-x"> ao perfil</span>')}${b('alcance','Alcance')}</div>
+      </div>
+      ${per.length?`<div class="chart-box"><canvas id="chIg" role="img" aria-label="${M.titulo}"></canvas></div>`
+        :'<div class="vd-um">Ainda não há leitura do Instagram neste período.</div>'}
+    </div>`;
+  if(per.length) graficoLinhaLoja('lojaIg','chIg',per.map(x=>diaCurto(dataIso(x))),
+    per.map(x=>x[M.campo]==null?null:Number(x[M.campo])),{rotulo:M.rotulo,zero:M.zero});
+}
+
+/* ---------- Faturamento da loja ---------- */
+function montarFormularioFaturamento(){
+  const atual=hojeLocal().slice(0,7);
+  const ops=[];
+  for(let i=0;i<=12;i++){ const ym=somaMes(atual,-i); ops.push(`<option value="${ym}-01">${nomeMes(ym)}</option>`); }
+  el('fatMes').innerHTML=ops.join('');
+  el('fatMes').value=somaMes(atual,-1)+'-01';          // abre no mes anterior
+  el('fatMes').addEventListener('change',()=>{
+    const m=(EVO.meses||[]).find(x=>String(x.mes).slice(0,10)===el('fatMes').value);
+    el('fatValor').value=m?Number(m.faturamento).toFixed(2).replace('.',','):'';
+    el('fatMsg').textContent='';
+  });
+  el('fatForm').addEventListener('submit',e=>{ e.preventDefault(); salvarFaturamento(); });
+}
+
+async function salvarFaturamento(){
+  const msg=el('fatMsg'), bt=el('fatSalvar');
+  const mes=el('fatMes').value, v=lerDinheiro(el('fatValor').value);
+  msg.className='rg-msg';
+  if(!isFinite(v)||v<0){
+    msg.textContent='Digite o faturamento do mês só com números, por exemplo 45000,50.';
+    msg.className='rg-msg erro'; return;
+  }
+  bt.disabled=true; bt.textContent='Salvando…'; msg.textContent='';
+  try{
+    const valor=Math.round(v*100)/100;
+    await chamarRegistro('salvar_mes',{p_mes:mes,p_faturamento:valor});
+    EVO.meses=(EVO.meses||[]).filter(x=>String(x.mes).slice(0,10)!==mes).concat([{mes,faturamento:valor}])
+      .sort((a,b)=>String(a.mes).localeCompare(String(b.mes)));
+    renderLojaFaturamento();
+    avisoRapido(`Faturamento de ${nomeMes(mes.slice(0,7))} salvo.`);
+  }catch(e){
+    // o que foi digitado continua no campo
+    msg.textContent='Não deu para salvar ('+e.message+'). O valor ficou no campo para você tentar de novo.';
+    msg.className='rg-msg erro';
+  }finally{
+    bt.disabled=false; bt.textContent='Salvar faturamento';
+  }
+}
+
+function renderLojaFaturamento(){
+  destruir('lojaFat');
+  const card=el('fatCard');
+  /* leitura de vendas que falha so apaga a coluna "passou pelo WhatsApp"; o faturamento segue */
+  if(!estadoLoja('secFaturamento','fatCorpo',['meses'])){ card.hidden=true; return; }
+  card.hidden=false;
+  const fat=Object.fromEntries((EVO.meses||[]).map(m=>[String(m.mes).slice(0,7),Number(m.faturamento)]));
+
+  // aviso: do dia 1 ao 10, o mes anterior ainda nao foi lancado
+  const hoje=hojeLocal(), anterior=somaMes(hoje.slice(0,7),-1);
+  const avisar=Number(hoje.slice(8,10))<=10&&fat[anterior]==null;
+  const av=el('fatAviso');
+  av.textContent=avisar?`Lance o faturamento de ${nomeMes(anterior)}`:'';
+  av.hidden=!avisar;
+
+  if(!EVO.preenchido){
+    EVO.preenchido=true;
+    const sel=el('fatMes').value.slice(0,7);
+    if(fat[sel]!=null&&!el('fatValor').value) el('fatValor').value=fat[sel].toFixed(2).replace('.',',');
+  }
+
+  const lancados=Object.keys(fat).sort();
+  if(!lancados.length){
+    el('fatCorpo').innerHTML='<div class="card"><div class="ev-aviso">Nenhum mês lançado ainda. Escolha o mês acima e digite o faturamento.</div></div>';
+    return;
+  }
+
+  // vendas do CRM no mes inteiro (nao segue o filtro de periodo)
+  const vendas=EVO.vendas&&!EVO.erro.vendas?EVO.vendas:null;
+  const doMes=ym=>vendas?vendas.filter(x=>dataIso(x).slice(0,7)===ym):[];
+  const linhas=lancados.slice().reverse().map(ym=>{
+    const l=doMes(ym);
+    const pelo=l.length?somar(l,'valor'):null;
+    const antes=fat[somaMes(ym,-12)];
+    return `<tr data-mes="${ym}-01"><td class="nome">${nomeMes(ym)}</td><td class="num" data-r="Faturamento">${brl(fat[ym])}</td>
+      <td class="num" data-r="Passou pelo WhatsApp">${dinheiroOuTraco(pelo)}</td>
+      <td class="num" data-r="% do faturamento">${pelo==null?'—':pct(pelo,fat[ym])}</td>
+      <td class="num" data-r="Mesmo mês do ano anterior">${antes==null?'—':brl(antes)}</td></tr>`;
+  }).join('');
+
+  const atual=hoje.slice(0,7);
+  const janela=[]; for(let i=11;i>=0;i--) janela.push(somaMes(atual,-i));
+  el('fatCorpo').innerHTML=`<div class="card ev-card">
+      <div class="card-t">Faturamento mês a mês</div>
+      <div class="card-s">com o mesmo mês do ano anterior ao lado</div>
+      <div class="chart-box"><canvas id="chFat" role="img" aria-label="Faturamento mês a mês, com o mesmo mês do ano anterior"></canvas></div>
+      <div class="vd-leg"><span><i></i>Faturamento</span><span><i class="cinza"></i>Mesmo mês do ano anterior</span></div>
+    </div>
+    <div class="card ev-card">
+      <div class="card-t">Quanto do faturamento passou pelo WhatsApp</div>
+      <div class="card-s">vendas do CRM no mês inteiro ÷ faturamento do mês</div>
+      <div class="tbl-rola"><table id="tblFat"><thead><tr>
+        <th>Mês</th><th class="num">Faturamento</th><th class="num">Passou pelo WhatsApp</th>
+        <th class="num">% do faturamento</th><th class="num">Mesmo mês do ano anterior</th>
+      </tr></thead><tbody>${linhas}</tbody></table></div>
+    </div>`;
+
+  const txt='rgba(255,255,255,0.38)';
+  CHARTS.lojaFat=new Chart(el('chFat'),{
+    type:'bar',
+    data:{labels:janela.map(curtoMes),datasets:[
+      {label:'Faturamento',data:janela.map(ym=>fat[ym]??null),backgroundColor:'#A855F7',borderRadius:6,maxBarThickness:28},
+      {label:'Mesmo mês do ano anterior',data:janela.map(ym=>fat[somaMes(ym,-12)]??null),
+        backgroundColor:'rgba(255,255,255,0.28)',borderRadius:6,maxBarThickness:28}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},
+        tooltip:{backgroundColor:'rgba(11,9,32,0.96)',borderColor:'rgba(168,85,247,0.3)',borderWidth:1,
+          titleColor:'rgba(255,255,255,0.6)',bodyColor:'#fff',
+          titleFont:{family:'Montserrat',size:11,weight:'600'},bodyFont:{family:'Montserrat',size:13,weight:'700'},
+          padding:12,cornerRadius:8,displayColors:false,
+          callbacks:{label:c=>c.parsed.y==null?c.dataset.label+': não lançado':c.dataset.label+': '+brl(c.parsed.y)}}},
+      scales:{
+        x:{grid:{display:false},border:{color:'rgba(255,255,255,0.10)'},
+          ticks:{color:txt,font:{family:'Montserrat',size:10,weight:'600'},maxRotation:0,autoSkip:true,maxTicksLimit:12}},
+        y:{beginAtZero:true,border:{display:false},grid:{color:'rgba(255,255,255,0.06)'},
+          ticks:{color:txt,font:{family:'Montserrat',size:10},maxTicksLimit:5,callback:v=>brlCurto(v)}}}}
+  });
 }
 
 iniciar();

@@ -25,3 +25,9 @@ Thumbs.db
 # Linha de acesso do registro diario (hash da senha do cliente)
 supabase/acessos.sql
 supabase/colar-no-supabase.sql
+
+# Linha da chave de coleta do Instagram (hash)
+supabase/coleta.sql
+
+# Residuos da CLI do Supabase
+supabase/.temp/

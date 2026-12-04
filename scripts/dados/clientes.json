@@ -60,7 +60,10 @@
       "rotulo_resultado": "Conversas iniciadas",
       "cor_destaque": null,
       "logo": null,
-      "meta_ad_account_id": "act_2209947146400954"
+      "meta_ad_account_id": "act_2209947146400954",
+      "instagram_id": "17841456988288218",
+      "crm": true,
+      "faturamento": true
     },
     {
       "slug": "cliente-exemplo",
