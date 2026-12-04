@@ -182,6 +182,13 @@ td.sub{padding-left:26px;}
 .tipo .kpi-d{margin-top:7px;}
 .tipo-x{font-size:11px;font-weight:500;color:var(--text2);line-height:1.45;margin-top:-2px;}
 .tipo-f{font-size:11px;font-weight:600;color:var(--text2);padding-top:11px;border-top:1px solid var(--border);}
+/* faturamento das vendas (so no tipo Vendas de cliente com faturamento_anuncios) */
+.tipo-fat{font-size:11.5px;font-weight:600;color:var(--text2);line-height:1.5;
+  padding:10px 12px;border-radius:10px;background:rgba(74,222,128,0.07);border:1px solid rgba(74,222,128,0.16);}
+.tipo-fat b{font-size:17px;font-weight:800;color:var(--green);letter-spacing:-.3px;}
+.tipo-fat>span{display:block;margin-top:3px;}
+.tipo-fat i{font-style:normal;font-weight:800;color:#fff;white-space:nowrap;}
+.fat-c{display:block;margin-top:2px;font-size:10.5px;font-weight:600;color:var(--green);}
 
 /* escolha do tipo no grafico */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
@@ -487,6 +494,8 @@ td.sub{padding-left:26px;}
   .chip{flex-shrink:0;white-space:nowrap;min-height:40px;font-size:12px;}
   .seg{display:flex;width:100%;}
   .seg-b{flex:1;min-height:44px;padding:0 6px;font-size:12px;}
+  /* com o botao Faturamento sao 4: dois por linha, senao nao cabem em 360px */
+  .seg.quatro{display:grid;grid-template-columns:1fr 1fr;}
   .sm-x{display:none;}
   .evo-tot b{font-size:28px;}
   .chart-box{height:240px;margin:0 -4px;}
@@ -495,6 +504,7 @@ td.sub{padding-left:26px;}
   #tblEvo{min-width:0;font-size:12px;}
   #tblEvo thead th{padding:0 6px 9px;font-size:9.5px;letter-spacing:.3px;white-space:normal;vertical-align:bottom;}
   #tblEvo tbody td{padding:9px 6px;}
+  #tblEvo .so-pc{display:none;}
   .evo-tab summary{min-height:44px;display:flex;align-items:center;font-size:12.5px;}
 
   /* campanhas: cada uma vira um cartao com 3 numeros lado a lado */
@@ -699,6 +709,8 @@ td.sub{padding-left:26px;}
         <dt>Custo de cada conversa</dt><dd>O valor investido dividido pelo número de conversas. Ex.: R$ 100 investidos e 20 conversas = R$ 5 cada conversa.</dd>
         <dt>Custo para conquistar cada cliente</dt><dd>O valor investido dividido pelos contratos fechados. É quanto o anúncio custou para trazer cada cliente novo.</dd>
         <dt>Retorno do anúncio</dt><dd>Quanto voltou em contratos para cada R$ 1,00 colocado em anúncio. Ex.: R$ 8,00 quer dizer que cada real investido virou oito em contrato.</dd>
+        <dt class="so-fat" hidden>Faturamento das vendas</dt><dd class="so-fat" hidden>Soma do valor das compras feitas no site por quem clicou num anúncio de vendas. O valor vem da própria loja, pelo pixel da Meta.</dd>
+        <dt class="so-fat" hidden>Retorno das vendas</dt><dd class="so-fat" hidden>O faturamento das vendas dividido pelo que foi investido nas campanhas de venda. Ex.: R$ 3,00 quer dizer que cada real investido nelas voltou três em compras.</dd>
         <dt>Taxa de conversão</dt><dd>Quantos % de uma etapa passaram para a seguinte. Ex.: 50% das propostas viraram contrato = de cada 2 propostas, 1 fechou.</dd>
         <dt>▲ ▼</dt><dd>Se o número subiu ou caiu em relação ao mesmo número de dias logo antes. Verde é bom, vermelho é atenção.</dd>
       </dl>
@@ -719,6 +731,7 @@ td.sub{padding-left:26px;}
           <button class="seg-b on" data-m="res" role="tab">Resultados</button>
           <button class="seg-b" data-m="inv" role="tab">Investido</button>
           <button class="seg-b" data-m="cpr" role="tab">Custo<span class="sm-x"> de cada um</span></button>
+          <button class="seg-b" data-m="fat" role="tab" hidden>Faturamento</button>
         </div>
       </div>
       <div class="evo-tot" id="evoTot"></div>
@@ -1149,6 +1162,9 @@ function render(){
     ? NOME_ATALHO[FILTRO.atalho]
     : (FILTRO.de&&FILTRO.ate ? (FILTRO.de===FILTRO.ate?diaCurto(FILTRO.de):diaCurto(FILTRO.de)+' – '+diaCurto(FILTRO.ate)) : '—');
   LINHAS=montarLinhas();   // campanha x dia, com as conversas anotadas pelo cliente
+  // glossario do faturamento: so para quem tem o valor das vendas dos anuncios
+  const temFat=(DADOS.campanhas_por_dia||[]).some(l=>l.faturamento!=null);
+  document.querySelectorAll('.so-fat').forEach(x=>{x.hidden=!temFat;});
   renderKPIs(s); renderEvolucao(s);
   renderCampanhas(); renderVendas();
   renderLoja();
@@ -1213,10 +1229,12 @@ function produtosNoFiltro(){
     const a=m.get(l.grupo)||{
       id:l.grupo, nome:l.grupo_nome, descricao:base.descricao||'',
       rotulo_resultado:l.rotulo_resultado,
-      investimento:0, resultados:0, campanhas:new Set(),
+      investimento:0, resultados:0, faturamento:null, campanhas:new Set(),
     };
     a.investimento+=l.investimento;
     a.resultados+=l.resultados;
+    // so linhas de Vendas de cliente com faturamento_anuncios trazem o campo
+    if(l.faturamento!=null) a.faturamento=(a.faturamento||0)+l.faturamento;
     if(!l.ajuste) a.campanhas.add(l.nome);
     m.set(l.grupo,a);
   }
@@ -1266,13 +1284,17 @@ function focoDoPeriodo(s){
   const porDia={};
   for(const l of LINHAS||DADOS.campanhas_por_dia){
     if(l.grupo!==p.id||l.data<FILTRO.de||l.data>FILTRO.ate)continue;
-    const d=porDia[l.data]||(porDia[l.data]={investimento:0,resultados:0});
-    d.investimento+=l.investimento; d.resultados+=l.resultados;
+    const d=porDia[l.data]||(porDia[l.data]={investimento:0,resultados:0,faturamento:0});
+    d.investimento+=l.investimento; d.resultados+=l.resultados; d.faturamento+=l.faturamento||0;
   }
   // Com um tipo so, o resultado e o dele mas a tela se comporta como
   // conta de um produto (sem "x% do investimento", sem botoes de tipo).
+  // tipoFat: o tipo que traz faturamento (Vendas), se houver no periodo;
+  // temFat: o tipo em foco e ele.
+  const tipoFat=prods.find(x=>x.faturamento!=null)||null;
   return {multi:prods.length>1,id:p.id,nome:p.nome,rotulo:p.rotulo_resultado,descricao:p.descricao,
-    fatia:totalInv?p.investimento/totalInv:0,porDia,tipos:prods};
+    fatia:totalInv?p.investimento/totalInv:0,porDia,tipos:prods,
+    tipoFat,temFat:!!tipoFat&&tipoFat.id===p.id};
 }
 
 /* Totais do foco num intervalo qualquer (usado na comparacao). */
@@ -1451,7 +1473,9 @@ function renderTipos(tipos,invTotal,ant,txt){
           <div class="tipo-l">${minusc(p.rotulo_resultado)}</div>${sR}</div>
         <div><div class="tipo-v">${cpr?cu(cpr,'brl','t-'+p.id+'-c'):'—'}</div>
           <div class="tipo-l">${cpr?'custo de cada '+unid:'nenhum resultado ainda'}</div>${sC}</div>
-      </div>
+      </div>${p.faturamento!=null?`
+      <div class="tipo-fat"><b>${cu(p.faturamento,'brl','t-'+p.id+'-f')}</b> em vendas${
+        p.faturamento>0&&p.investimento>0?`<span>retorno de <i>${brl(p.faturamento/p.investimento)}</i> para cada R$ 1 investido</span>`:''}</div>`:''}
       <div class="tipo-x">${explicaTipo(p.id,p.descricao,p.rotulo_resultado)}${
         nAnot?`<span class="tipo-anot">✎ ${txtAnotados(nAnot)}: vale o seu número</span>`:''}</div>
       <div class="tipo-f">${brl(p.investimento)} investidos · ${fatia.toFixed(0)}% do total
@@ -1467,14 +1491,18 @@ el('tipos').addEventListener('click',e=>{
   escolherTipo(b.dataset.tipo);
 });
 
+function marcarSeg(){
+  document.querySelectorAll('#evoSeg .seg-b').forEach(x=>{
+    const on=x.dataset.m===EVO_M; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false');
+  });
+}
+
 function escolherTipo(id){
   EVO_TIPO=id;
-  if(EVO_M==='inv'){   // investimento e da conta toda: mostra o resultado do tipo
-    EVO_M='res';
-    document.querySelectorAll('#evoSeg .seg-b').forEach(x=>{
-      const on=x.dataset.m==='res'; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false');
-    });
-  }
+  // investimento e da conta toda, e faturamento so existe no tipo Vendas:
+  // nos dois casos, escolher outro tipo mostra o resultado dele
+  const semFat=EVO_M==='fat'&&!produtosNoFiltro().some(p=>p.id===id&&p.faturamento!=null);
+  if(EVO_M==='inv'||semFat){ EVO_M='res'; marcarSeg(); }
   document.querySelectorAll('#tipos .tipo').forEach(x=>{
     const on=x.dataset.tipo===id; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on?'true':'false');
   });
@@ -1490,9 +1518,12 @@ document.querySelectorAll('#evoSeg .seg-b').forEach(b=>{
   b.setAttribute('aria-selected',b.dataset.m===EVO_M?'true':'false');
   b.addEventListener('click',()=>{
     EVO_M=b.dataset.m;
-    document.querySelectorAll('#evoSeg .seg-b').forEach(x=>{
-      const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false');
-    });
+    marcarSeg();
+    // Faturamento: o grafico e o cartao passam para o tipo Vendas
+    if(EVO_M==='fat'){
+      const t=focoDoPeriodo(serieFiltrada()).tipoFat;
+      if(t&&t.id!==EVO_TIPO){ escolherTipo(t.id); return; }
+    }
     renderEvolucao(serieFiltrada());
   });
 });
@@ -1506,15 +1537,15 @@ function pontosEvo(s,f){
   let pts=s.map(x=>{
     const d=f.porDia[x.data]||{investimento:0,resultados:0};
     return {data:x.data,rot:diaCurto(x.data),invConta:x.investimento,
-      inv:d.investimento,res:d.resultados};
+      inv:d.investimento,res:d.resultados,fat:d.faturamento||0};
   });
   if(pts.length>62){
     const sem=new Map();
     for(const p of pts){
       const dow=(new Date(p.data+'T12:00:00').getDay()+6)%7;   // segunda = 0
       const ini=addDias(p.data,-dow);
-      const a=sem.get(ini)||{data:ini,rot:diaCurto(ini),semana:true,invConta:0,inv:0,res:0};
-      a.invConta+=p.invConta; a.inv+=p.inv; a.res+=p.res;
+      const a=sem.get(ini)||{data:ini,rot:diaCurto(ini),semana:true,invConta:0,inv:0,res:0,fat:0};
+      a.invConta+=p.invConta; a.inv+=p.inv; a.res+=p.res; a.fat+=p.fat;
       sem.set(ini,a);
     }
     pts=[...sem.values()];
@@ -1533,6 +1564,11 @@ const crossHair={id:'crossHair',afterDatasetsDraw(ch){
 function renderEvolucao(s){
   destruir('evo');
   const f=focoDoPeriodo(s);
+  /* Botao Faturamento (04/12/2026): so aparece quando o periodo tem o tipo
+     Vendas com o valor das compras (cliente com faturamento_anuncios). */
+  document.querySelector('#evoSeg [data-m="fat"]').hidden=!f.tipoFat;
+  el('evoSeg').classList.toggle('quatro',!!f.tipoFat);
+  if(EVO_M==='fat'&&!f.temFat){ EVO_M='res'; marcarSeg(); }
   const pts=pontosEvo(s,f);
   const semana=pts.some(p=>p.semana);
   const unid=semana?'semana':'dia';
@@ -1542,12 +1578,13 @@ function renderEvolucao(s){
     res:{titulo:`${f.rotulo} por ${unid}`, val:p=>p.res, dinheiro:false},
     inv:{titulo:`Investido em anúncios por ${unid}`, val:p=>p.invConta, dinheiro:true},
     cpr:{titulo:`Custo de cada ${resUnit}, por ${unid}`, val:p=>p.res?p.inv/p.res:null, dinheiro:true},
+    fat:{titulo:`Faturamento das vendas por ${unid}`, val:p=>p.fat, dinheiro:true},
   }[EVO_M];
 
   el('evoT').textContent=M.titulo;
   /* Botoes de tipo: so com mais de um tipo, e so para resultado e custo
-     (investimento e o da conta toda). */
-  el('evoTipos').innerHTML=f.multi&&EVO_M!=='inv'
+     (investimento e o da conta toda; faturamento, so do tipo Vendas). */
+  el('evoTipos').innerHTML=f.multi&&EVO_M!=='inv'&&EVO_M!=='fat'
     ? f.tipos.map(p=>`<button class="chip ${p.id===f.id?'on':''}" data-tipo="${p.id}"
         aria-pressed="${p.id===f.id}">${p.nome}</button>`).join('')
     : '';
@@ -1555,16 +1592,20 @@ function renderEvolucao(s){
   if(s.length) partes.push(`De ${diaCurto(s[0].data)} a ${diaCurto(s[s.length-1].data)}`);
   else partes.push('Sem dados no período');
   if(f.multi&&EVO_M==='inv') partes.push('toda a conta');
+  if(EVO_M==='fat') partes.push('só as campanhas de venda');
   if(EVO_M==='cpr'&&pts.some(p=>!p.res)) partes.push(`${unid}s sem ${resUnit} ficam em branco`);
   el('evoSub').textContent=partes.join(' · ');
 
   /* Total do periodo em destaque, em cima da curva: e o numero que a
      pessoa procura antes de olhar o desenho. */
   const tRes=pts.reduce((a,p)=>a+p.res,0), tInv=pts.reduce((a,p)=>a+p.inv,0),
-    tInvConta=pts.reduce((a,p)=>a+p.invConta,0);
+    tInvConta=pts.reduce((a,p)=>a+p.invConta,0), tFat=pts.reduce((a,p)=>a+p.fat,0);
   el('evoTot').innerHTML=!pts.length?''
-    : EVO_M==='res'?`<b>${cu(tRes,'num','evoRes')}</b><span>${minusc(f.rotulo)} no período</span>`
+    : EVO_M==='res'?`<b>${cu(tRes,'num','evoRes')}</b><span>${minusc(f.rotulo)} no período</span>${
+        f.temFat&&tFat>0?`<em>${brl(tFat)} em vendas</em>`:''}`
     : EVO_M==='inv'?`<b>${cu(tInvConta,'brl','evoInv')}</b><span>investidos no período</span>`
+    : EVO_M==='fat'?`<b>${cu(tFat,'brl','evoFat')}</b><span>em vendas no período</span>${
+        tFat>0&&tInv>0?`<em>retorno de ${brl(tFat/tInv)} para cada R$ 1</em>`:''}`
     : tRes?`<b>${cu(tInv/tRes,'brl','evoCpr')}</b><span>em média, cada ${resUnit}</span>`
     : `<b>—</b><span>sem ${resUnit} no período</span>`;
 
@@ -1581,11 +1622,11 @@ function renderEvolucao(s){
     let i=-1,alvo=null;
     dados.forEach((v,j)=>{
       if(v==null||v<=0) return;
-      if(alvo==null||(EVO_M==='res'?v>alvo:v<alvo)){alvo=v;i=j;}
+      if(alvo==null||(EVO_M==='cpr'?v<alvo:v>alvo)){alvo=v;i=j;}
     });
-    if(i>=0) pico={i,texto:EVO_M==='res'
-      ? `${semana?'melhor semana':'melhor dia'} · ${num(alvo)}`
-      : `mais barato · ${brl(alvo)}`};
+    if(i>=0) pico={i,texto:EVO_M==='cpr'
+      ? `mais barato · ${brl(alvo)}`
+      : `${semana?'melhor semana':'melhor dia'} · ${EVO_M==='fat'?brl(alvo):num(alvo)}`};
   }
 
   const cv=el('chEvo');
@@ -1619,8 +1660,10 @@ function renderEvolucao(s){
             label:c=>c.parsed.y==null?'sem '+resUnit:fmt(c.parsed.y),
             afterLabel:c=>{
               const p=pts[c.dataIndex];
-              if(EVO_M==='res') return p.res?'custo de '+brl(p.inv/p.res)+' cada':'';
+              if(EVO_M==='res') return p.res?['custo de '+brl(p.inv/p.res)+' cada']
+                .concat(f.temFat&&p.fat?[brl(p.fat)+' em vendas']:[]):'';
               if(EVO_M==='cpr') return p.res?num(p.res)+' '+minusc(f.rotulo):'';
+              if(EVO_M==='fat') return p.res?num(p.res)+' '+minusc(p.res===1?singular(f.rotulo):f.rotulo):'';
               return '';
             }}}},
       scales:{
@@ -1638,15 +1681,23 @@ function renderEvolucao(s){
 /* Tabela gemea do grafico: os mesmos numeros sem precisar passar o mouse. */
 function renderTabelaEvo(pts,f,semana){
   const t=el('tblEvo');
+  /* Tipo Vendas com faturamento (04/12/2026): o investido passa a ser o das
+     campanhas de venda (a linha fecha: investido / compras = custo) e entra
+     a coluna do valor das compras. Sem retorno por dia: com R$ 8 investidos
+     num dia, uma venda dava "retorno de R$ 52", que engana; o retorno fica
+     no total do periodo. No celular o custo sai, senao nao cabe. */
+  const fat=!!f.temFat;
   t.querySelector('thead').innerHTML=`<tr><th>${semana?'Semana de':'Dia'}</th>
-    <th class="num">Investido</th><th class="num">${f.rotulo}</th>
-    <th class="num">Custo de cada ${minusc(singular(f.rotulo))}</th></tr>`;
+    <th class="num">${fat?'Investido nas vendas':'Investido'}</th><th class="num">${f.rotulo}</th>
+    <th class="num${fat?' so-pc':''}">Custo de cada ${minusc(singular(f.rotulo))}</th>${
+    fat?'<th class="num">Faturamento</th>':''}</tr>`;
   t.querySelector('tbody').innerHTML=[...pts].reverse().map(p=>`<tr>
     <td class="nome">${p.rot}</td>
-    <td class="num" data-r="Investido">${brl(p.invConta)}</td>
+    <td class="num" data-r="Investido">${brl(fat?p.inv:p.invConta)}</td>
     <td class="num" data-r="${f.rotulo}">${num(p.res)}</td>
-    <td class="num" data-r="Custo">${p.res?brl(p.inv/p.res):'—'}</td></tr>`).join('')
-    ||`<tr><td colspan="4"><div class="vazio">Sem dados no período.</div></td></tr>`;
+    <td class="num${fat?' so-pc':''}" data-r="Custo">${p.res?brl(p.inv/p.res):'—'}</td>${fat?`
+    <td class="num" data-r="Faturamento">${p.fat>0?brl(p.fat):'—'}</td>`:''}</tr>`).join('')
+    ||`<tr><td colspan="${fat?5:4}"><div class="vazio">Sem dados no período.</div></td></tr>`;
 }
 
 /* Campanhas e anuncios: a API entrega agregado do periodo inteiro.
@@ -1662,6 +1713,7 @@ function campanhasNoFiltro(){
       rotulo_resultado:l.rotulo_resultado,grupo:l.grupo,grupo_nome:l.grupo_nome};
     a.investimento+=l.investimento;
     a.resultados+=l.resultados;
+    if(l.faturamento!=null) a.faturamento=(a.faturamento||0)+l.faturamento;
     m.set(l.nome,a);
   }
   // Campanha com resultado e sem gasto no periodo (conversa que chegou
@@ -1702,7 +1754,8 @@ function renderCampanhas(){
     const rot=x.rotulo_resultado||rotulo();
     // a unidade sempre vai no HTML; na tela grande so aparece quando a
     // tabela mistura tipos (senao o cabecalho ja diz), no celular sempre
-    const cel=`${num(res)} <span class="un${misto?'':' so-cel'}">${rot.toLowerCase()}</span>`;
+    const cel=`${num(res)} <span class="un${misto?'':' so-cel'}">${rot.toLowerCase()}</span>${
+      x.faturamento>0?`<span class="fat-c">${brl(x.faturamento)} em vendas</span>`:''}`;
     return `<tr>
       <td class="nome${sub?' sub':''}" title="${String(x.nome).replace(/"/g,'&quot;')}">${nomeCampanha(x.nome)}</td>
       <td class="num" data-r="Investido">${brl(inv)}</td>
@@ -1724,7 +1777,8 @@ function renderCampanhas(){
       const st=(DADOS.status_grupos||{})[p.id];
       const pausado=st&&st.ativas===0?'<span class="tag-off">pausado</span>':'';
       const cab=`<tr class="grp"><td colspan="4">${p.nome}${pausado}
-        <span class="gv">${brl(p.investimento)} · ${num(p.resultados)} ${p.rotulo_resultado.toLowerCase()}</span></td></tr>`;
+        <span class="gv">${brl(p.investimento)} · ${num(p.resultados)} ${p.rotulo_resultado.toLowerCase()}${
+          p.faturamento>0?' · '+brl(p.faturamento)+' em vendas':''}</span></td></tr>`;
       return cab+doGrupo.map(x=>linha(x,doGrupo.length>1)).join('');
     }).join('');
   }else{

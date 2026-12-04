@@ -177,8 +177,10 @@ async function linhasPorTipo(cfg, desde, ate) {
   const montar = (d, r) => ({
     data: d.date_start,
     campanha_id: d.campaign_id,
+    conjunto_id: d.adset_id || null,   // so nas linhas dos dias "mixed"
     campanha: apelido(d.campaign_name),
     tipo: tipoDoIndicador(r.ind, rotulos, nomesConversao),
+    acao: r.ind ? String(r.ind).replace(/^(actions|conversions):/, '') : null,
     investimento: num(d.spend),
     impressoes: num(d.impressions),
     alcance: num(d.reach),
@@ -229,7 +231,59 @@ async function linhasPorTipo(cfg, desde, ate) {
     }
   }
 
-  return linhas.filter((l) => l.investimento > 0 || l.resultados > 0);
+  const saida = linhas.filter((l) => l.investimento > 0 || l.resultados > 0);
+  if (cfg.faturamento_anuncios) await preencherFaturamento(cfg, saida, desde, ate);
+  return saida;
+}
+
+// ---------------------------------------------------------------
+// Faturamento das vendas dos anuncios (04/12/2026, pedido do Patrick
+// para a Bia Pimenta: "a evolucao do faturamento gerado pelos anuncios").
+// So para cliente com `faturamento_anuncios: true` e so nas linhas do
+// tipo Vendas: o valor das compras que o pixel registrou.
+//
+// Consulta propria com use_unified_attribution_setting: o valor sai com a
+// atribuicao do conjunto (ex.: 7 dias apos o clique), a mesma da coluna
+// "Resultados". Sem isso a API usa clique + visualizacao, e o faturamento
+// poderia incluir compra que nao esta contada nas Vendas. A consulta
+// principal nao muda, para nao mexer no numero dos outros clientes.
+// ---------------------------------------------------------------
+const ACOES_COMPRA = ['omni_purchase', 'offsite_conversion.fb_pixel_purchase', 'purchase', 'onsite_web_purchase'];
+
+function valorDaCompra(valores, acao) {
+  const achar = (t) => (valores || []).find((x) => x.action_type === t);
+  // A Meta repete a mesma compra em varios tipos (purchase, omni_purchase,
+  // fb_pixel_purchase...): vale um so, o mesmo do resultado. Nunca somar.
+  const v = (acao && achar(acao)) || ACOES_COMPRA.map(achar).find(Boolean);
+  return v ? num(v.value) : 0;
+}
+
+async function preencherFaturamento(cfg, linhas, desde, ate) {
+  const vendas = linhas.filter((l) => l.tipo.id === 'compras');
+  if (!vendas.length) return;
+  const ids = [...new Set(vendas.map((l) => l.campanha_id))];
+  const valores = new Map();   // "campanha|dia" ou "conjunto|dia" -> action_values
+
+  const buscar = async (nivel) => {
+    const chave = nivel === 'adset' ? 'adset_id' : 'campaign_id';
+    for (const janela of janelasMensais(desde, ate)) {
+      const rows = await paginar(`${cfg.conta}/insights`, {
+        fields: `${chave},action_values`, level: nivel, time_increment: 1,
+        time_range: JSON.stringify(janela), limit: 500,
+        use_unified_attribution_setting: true,
+        filtering: JSON.stringify([{ field: 'campaign.id', operator: 'IN', value: ids }]),
+      });
+      for (const d of rows) valores.set(d[chave] + '|' + d.date_start, d.action_values);
+    }
+  };
+
+  await buscar('campaign');
+  if (vendas.some((l) => l.conjunto_id)) await buscar('adset');
+
+  for (const l of vendas) {
+    const k = (l.conjunto_id || l.campanha_id) + '|' + l.data;
+    l.faturamento = valorDaCompra(valores.get(k), l.acao);
+  }
 }
 
 // ---------------------------------------------------------------
@@ -241,6 +295,12 @@ function tiposDasLinhas(linhas) {
   return m;
 }
 
+// `faturamento` so existe nas linhas de Vendas de cliente com
+// faturamento_anuncios; nos outros o campo nem aparece no JSON.
+const comFat = (v) => (v == null ? {} : { faturamento: Number(v.toFixed(2)) });
+const somaFat = (ls) => (ls.some((l) => l.faturamento != null)
+  ? ls.reduce((s, l) => s + (l.faturamento || 0), 0) : null);
+
 function campanhasPorDia(linhas) {
   return linhas.map((l) => ({
     data: l.data,
@@ -250,6 +310,7 @@ function campanhasPorDia(linhas) {
     rotulo_resultado: l.tipo.rotulo,
     investimento: Number(l.investimento.toFixed(2)),
     resultados: l.resultados,
+    ...comFat(l.faturamento),
   }));
 }
 
@@ -264,6 +325,7 @@ function gruposPorTipo(linhas) {
       rotulo_resultado: t.rotulo, rotulo_secundario: null,
       investimento: Number(inv.toFixed(2)), resultados: res, secundario: null,
       custo_por_resultado: res > 0 ? Number((inv / res).toFixed(2)) : null,
+      ...comFat(somaFat(doTipo)),
       campanhas: [...new Set(doTipo.map((l) => l.campanha))],
     };
   }
@@ -279,10 +341,11 @@ function campanhasDoPeriodo(linhas) {
       investimento: 0, resultados: 0, impressoes: 0, cliques: 0 };
     a.investimento += l.investimento; a.resultados += l.resultados;
     a.impressoes += l.impressoes; a.cliques += l.cliques;
+    if (l.faturamento != null) a.faturamento = (a.faturamento || 0) + l.faturamento;
     m.set(k, a);
   }
   return [...m.values()]
-    .map((c) => ({ ...c, investimento: Number(c.investimento.toFixed(2)) }))
+    .map((c) => ({ ...c, investimento: Number(c.investimento.toFixed(2)), ...comFat(c.faturamento) }))
     .filter((c) => c.investimento > 0)
     .sort((a, b) => b.investimento - a.investimento);
 }

@@ -134,6 +134,9 @@ const CLIENTES = {
     meses: 6,
     criativos_historicos: [],
     modo: 'resultados',
+    // Valor das compras das campanhas de venda (catalogo, foto unica), dia a
+    // dia: grafico "Faturamento", retorno no cartao de Vendas (04/12/2026).
+    faturamento_anuncios: true,
     rotulos: {
       '1908230113948787': { nome: 'Grupo VIP', rotulo: 'Cliques no Grupo VIP',
         descricao: 'Quem tocou no botão para entrar no Grupo VIP do WhatsApp, na página do anúncio' },
