@@ -13,23 +13,28 @@ const fs = require('fs');
 const path = require('path');
 
 const PIXEL = '680556785020968';
-const CAMPANHA = '120252355793250544'; // campanha da VSL (agendamento)
-const DURACAO = 550;                   // segundos do vídeo no ar (video-v4 = VSL v5)
-const CONVITE = 399;                   // CTA_SEGUNDOS do assista.js: o botão do WhatsApp aparece
-const INICIO_PADRAO = '2026-11-24 19:00'; // VSL v4 no ar e campanha ligada (antes disso o Android travava no 1:36)
-// Segundo em que cada bloco começa no vídeo no ar (os BLOCOS do assista.js?v=10) e o que acontece nele.
+// campanhas da VSL: a do agendamento (24/11, pausada em 25/11 à tarde) e a que otimiza 25% assistido (25/11 à tarde).
+// O gasto, os cliques e as visitas do quadro do anúncio somam as duas.
+const CAMPANHAS = ['120252355793250544', '120252375692700544'];
+// 10/12/2026: VSL curta (video-v5, 5:05) no lugar da longa (video-v4, 9:10). Blocos com nomes novos (VSLC..).
+// A tabela da longa (VSL01Pia ... VSL16Fim, convite aos 399 s, desde 24/11 19h) está no histórico do git.
+const DURACAO = 305;                   // segundos do vídeo no ar (video-v5 = VSL curta v1)
+const CONVITE = 245;                   // CTA_SEGUNDOS do assista.js: o botão do WhatsApp aparece
+const INICIO_PADRAO = '2026-12-10 16:00'; // página com a VSL curta (as campanhas de VSL estavam pausadas desde 27/11)
+// Segundo em que cada bloco começa no vídeo no ar (os BLOCOS do assista.js?v=12) e o que acontece nele.
 // Vídeo novo = copiar os segundos do assista.js pra cá e acertar DURACAO e CONVITE.
 const BLOCOS = [
-  ['VSL01Pia', 1, 'a pia às 23h e a pergunta'], ['VSL02QuemFala', 17, 'quem fala e o que vem'],
-  ['VSL03Conta', 42, 'a conta de hoje'], ['VSL04Crosta', 94, 'por que a conta não cai'],
-  ['VSL05Tanque', 139, 'o RestoClean'], ['VSL06UmaNoite', 163, 'uma noite no tanque'],
-  ['VSL07ContaNova', 206, 'a conta com o RestoClean'], ['VSL07bDono', 261, 'Augustín e Karla (L\'Ô)'],
-  ['VSL08PizzaHut', 314, 'Pizza Hut do Eusébio'], ['VSL09ProntoPizza', 343, 'Pronto Pizza'],
-  ['VSL10Jacquin', 364, 'Jacquin'], ['VSL11Fotos', 389, 'fotos (aos 6:39 aparece o botão)'],
-  ['VSL12Aluguel', 409, 'o aluguel'], ['VSL13Duvidas', 441, 'as dúvidas'],
-  ['VSL14Valor', 491, 'o valor e a conversa'], ['VSL15Convite', 523, 'convite e fecho'], ['VSL16Fim', 541, 'fim do vídeo'],
+  ['VSLC01Pia', 1, 'a pia às 23h10 e o que vem'], ['VSLC02QuemFala', 15, 'nós somos a VitalClean'],
+  ['VSLC03Crosta', 24, 'por que a crosta não sai na pia'], ['VSLC04Tanque', 51, 'o RestoClean'],
+  ['VSLC05UmaNoite', 68, 'uma noite no tanque'], ['VSLC06NaCozinha', 94, 'restaurante, padaria, hotel e os 6 tamanhos'],
+  ['VSLC07Custo', 116, 'onde o custo cai e o filtro dos R$ 800'], ['VSLC08Augustin', 145, 'Augustín (L\'Ô)'],
+  ['VSLC09Karla', 177, 'Karla Dummont'], ['VSLC10ProntoPizza', 194, 'Pronto Pizza'],
+  ['VSLC11PizzaHut', 215, 'Pizza Hut do Eusébio'], ['VSLC12Jacquin', 225, 'Jacquin'],
+  ['VSLC13Convite1', 243, '1º convite (aos 4:05 aparece o botão)'], ['VSLC14Duvidas', 252, 'as dúvidas'],
+  ['VSLC15Convite', 276, 'a conversa online e o convite final'], ['VSLC16Fim', 300, 'fim do vídeo'],
 ];
-const OUTROS = ['DeuPlayVSL', 'AssistiuVSL25', 'AssistiuVSL50', 'AssistiuVSL75', 'AssistiuVSL95', 'ChegouNoConvite', 'Schedule', 'AvisoSaida', 'FicouNoVideo'];
+// ChamouDiretoVSL (25/11): botão "Falar direto com o especialista", embaixo do vídeo desde o começo
+const OUTROS = ['DeuPlayVSL', 'AssistiuVSL25', 'AssistiuVSL50', 'AssistiuVSL75', 'AssistiuVSL95', 'ChegouNoConvite', 'Schedule', 'ChamouDiretoVSL', 'AvisoSaida', 'FicouNoVideo'];
 
 const diaBR = (ms) => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);
 
@@ -63,24 +68,30 @@ async function coletar(meta, inicio = INICIO_PADRAO) {
   const n = (ev) => Math.round((bruto[ev] || 0) / (dobrado ? 2 : 1));
 
   let anuncio = null;
-  try {
-    const r = await meta.get(`${CAMPANHA}/insights`, {
-      fields: 'spend,inline_link_clicks,actions',
-      time_range: JSON.stringify({ since: diaBR(ini * 1000), until: diaBR(fim * 1000) }),
-    });
-    const d = (r.data || [])[0];
-    if (d) {
-      const lpv = (d.actions || []).find((a) => a.action_type === 'landing_page_view');
-      anuncio = { gasto: Number(d.spend || 0), cliques: Number(d.inline_link_clicks || 0), visitas: Number(lpv ? lpv.value : d.inline_link_clicks || 0) };
-    }
-  } catch (e) { console.log(`  vsl: não consegui ler o gasto da campanha (${e.message})`); }
+  for (const campanha of CAMPANHAS) {
+    try {
+      const r = await meta.get(`${campanha}/insights`, {
+        fields: 'spend,inline_link_clicks,actions',
+        time_range: JSON.stringify({ since: diaBR(ini * 1000), until: diaBR(fim * 1000) }),
+      });
+      const d = (r.data || [])[0];
+      if (d) {
+        const lpv = (d.actions || []).find((a) => a.action_type === 'landing_page_view');
+        anuncio = anuncio || { gasto: 0, cliques: 0, visitas: 0 };
+        anuncio.gasto += Number(d.spend || 0);
+        anuncio.cliques += Number(d.inline_link_clicks || 0);
+        anuncio.visitas += Number(lpv ? lpv.value : d.inline_link_clicks || 0);
+      }
+    } catch (e) { console.log(`  vsl: não consegui ler o gasto da campanha ${campanha} (${e.message})`); }
+  }
+  if (anuncio) anuncio.gasto = Math.round(anuncio.gasto * 100) / 100;
 
   return {
     titulo: 'VSL do RestoClean: onde o pessoal sai', pagina: 'VitalClean · vitalclean.com.br/assista',
     inicioTexto: inicio, inicio: ini * 1000, fim: fim * 1000, geradoEm: Date.now(),
     duracao: DURACAO, conviteSeg: CONVITE, dobrado, fonte: { navegador: fonte.BROWSER || 0, servidor: fonte.SERVER || 0 },
     abriu: n('AbriuVSL'), deuPlay: n('DeuPlayVSL'), chegouConvite: n('ChegouNoConvite'), schedule: n('Schedule'),
-    aviso: n('AvisoSaida'), ficou: n('FicouNoVideo'), anuncio,
+    aviso: n('AvisoSaida'), ficou: n('FicouNoVideo'), chamouDireto: n('ChamouDiretoVSL'), anuncio,
     outros: Object.fromEntries(OUTROS.map((ev) => [ev, n(ev)])),
     blocos: BLOCOS.map(([ev, seg, desc]) => ({ ev, seg, desc, n: n(ev) })),
   };
