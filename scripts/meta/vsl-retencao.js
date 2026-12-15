@@ -15,7 +15,8 @@ const path = require('path');
 const PIXEL = '680556785020968';
 // campanhas da VSL: a do agendamento (24/11, pausada em 25/11 à tarde) e a que otimiza 25% assistido (25/11 à tarde).
 // O gasto, os cliques e as visitas do quadro do anúncio somam as duas.
-const CAMPANHAS = ['120252355793250544', '120252375692700544'];
+// 15/12/2026: + as 3 campanhas de VSL por cidade (João Pessoa, Natal, Fortaleza), criadas pausadas.
+const CAMPANHAS = ['120252355793250544', '120252375692700544', '120252633574970544', '120252633672840544', '120252633762130544'];
 // 10/12/2026: VSL curta (video-v5, 5:05) no lugar da longa (video-v4, 9:10). Blocos com nomes novos (VSLC..).
 // A tabela da longa (VSL01Pia ... VSL16Fim, convite aos 399 s, desde 24/11 19h) está no histórico do git.
 const DURACAO = 305;                   // segundos do vídeo no ar (video-v5 = VSL curta v1)
