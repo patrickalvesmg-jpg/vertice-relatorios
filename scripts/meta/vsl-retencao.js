@@ -21,7 +21,9 @@ const CAMPANHAS = ['120252355793250544', '120252375692700544', '1202526335749705
 // A tabela da longa (VSL01Pia ... VSL16Fim, convite aos 399 s, desde 24/11 19h) está no histórico do git.
 const DURACAO = 305;                   // segundos do vídeo no ar (video-v5 = VSL curta v1)
 const CONVITE = 245;                   // CTA_SEGUNDOS do assista.js: o botão do WhatsApp aparece
-const INICIO_PADRAO = '2026-12-10 16:00'; // página com a VSL curta (as campanhas de VSL estavam pausadas desde 27/11)
+// 16/12/2026 13h (pedido do Patrick, "zera o relatório"): conta do zero a partir daqui, com as 3 campanhas de VSL por
+// cidade otimizando o clique no WhatsApp e a mensagem própria do botão direto. Antes: '2026-12-10 16:00' (VSL curta no ar).
+const INICIO_PADRAO = '2026-12-16 13:00';
 // Segundo em que cada bloco começa no vídeo no ar (os BLOCOS do assista.js?v=12) e o que acontece nele.
 // Vídeo novo = copiar os segundos do assista.js pra cá e acertar DURACAO e CONVITE.
 const BLOCOS = [
