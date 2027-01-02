@@ -2492,22 +2492,19 @@ const cartaoLoja=(id,rot,val,sub,hero)=>`<div class="kpi${hero?' hero':''}" id="
   <div class="kpi-v">${val}</div><div class="kpi-f">${sub}</div></div>`;
 
 /* ---------- Vendas pelo WhatsApp ---------- */
-const ORIGENS=[{g:'anuncio',nome:'Anúncio'},{g:'bio',nome:'Bio site'},{g:'outras',nome:'Outras'}];
-
 function renderLojaVendas(){
   if(!estadoLoja('secVendasCrm','evCorpo',['vendas'])) return;
   const v=noFiltro(EVO.vendas);
   const tot=l=>({at:somar(l,'atendimentos'),orc:somar(l,'orcamentos'),vendas:somar(l,'vendas'),valor:somar(l,'valor')});
   const T=tot(v);
-  const an=tot(v.filter(x=>x.grupo==='anuncio'));
 
-  /* Retorno e custo por cliente: so vendas de ORIGEM anuncio contra o
-     investimento dos anuncios de WhatsApp ('mensagens').
-     A campanha de visita ao perfil fica de fora (tem bloco proprio). */
-  const invMsg=somar(noFiltro(DADOS.campanhas_por_dia).filter(x=>x.grupo==='mensagens'),'investimento');
-  const temAnuncio=an.vendas>0;
-  const retorno=temAnuncio&&invMsg>0?an.valor/invMsg:null;
-  const custo=temAnuncio&&invMsg>0?invMsg/an.vendas:null;
+  /* Retorno e custo por cliente (regra do Patrick, 02/01/2027): TODA venda do WhatsApp conta,
+     contra TODO o investimento em anuncio (WhatsApp + visita ao perfil). Quem chega pelo botao
+     do Instagram ou pelo bio site veio do anuncio de visita ao perfil. */
+  const inv=somar(noFiltro(DADOS.campanhas_por_dia),'investimento');
+  const temVenda=T.vendas>0&&inv>0;
+  const retorno=temVenda?T.valor/inv:null;
+  const custo=temVenda?inv/T.vendas:null;
 
   const kpis=`<div class="kpis ev">
     ${cartaoLoja('evVendas','Vendas',cu(T.vendas,'num','evV'),`${num(T.at)} ${T.at===1?'atendimento':'atendimentos'} no período`,true)}
@@ -2517,25 +2514,20 @@ function renderLojaVendas(){
   </div>`;
   const retornos=`<div class="kpis dois tres ev">
     ${cartaoLoja('evRetorno','Retorno do anúncio',retorno==null?'—':cu(retorno,'brl','evRet'),
-      retorno==null?'aparece quando houver venda do anúncio':'em vendas para cada R$ 1 investido nos anúncios de WhatsApp')}
+      retorno==null?'aparece quando houver venda e anúncio no período':'em vendas online para cada R$ 1 investido em anúncio')}
     ${cartaoLoja('evCusto','Custo por cliente',custo==null?'—':cu(custo,'brl','evCus'),
-      custo==null?'aparece quando houver venda do anúncio':'investido nos anúncios de WhatsApp ÷ vendas que vieram deles')}
-    <div class="kpi ev-lado" id="evTodas"><div class="ev-lado-t">Todas as origens: ${num(T.vendas)} ${T.vendas===1?'venda':'vendas'}, ${brl(T.valor)}</div>
-      <div class="kpi-f">o retorno e o custo por cliente contam só as vendas do anúncio</div></div>
+      custo==null?'aparece quando houver venda e anúncio no período':'investido em anúncio ÷ vendas online')}
+    ${cartaoLoja('evInvest','Investido em anúncio',cu(inv,'brl','evInv'),'todas as campanhas do período')}
   </div>`;
 
-  const linhas=ORIGENS.map(o=>{
-    const x=tot(v.filter(r=>r.grupo===o.g));
-    return `<tr data-origem="${o.g}"><td class="nome">${o.nome}</td><td class="num" data-r="Atendimentos">${num(x.at)}</td>
-      <td class="num" data-r="Orçamentos">${num(x.orc)}</td><td class="num" data-r="Vendas">${num(x.vendas)}</td>
-      <td class="num" data-r="Valor">${brl(x.valor)}</td><td class="num" data-r="Conversão">${pct(x.vendas,x.at)}</td></tr>`;
-  }).join('');
-  const tabela=`<div class="card ev-card"><div class="card-t">Vendas por origem</div>
-    <div class="card-s">de onde vieram os atendimentos do período</div>
-    <div class="tbl-rola"><table id="tblOrigem"><thead><tr>
-      <th>Origem</th><th class="num">Atendimentos</th><th class="num">Orçamentos</th>
+  const tabela=`<div class="card ev-card"><div class="card-t">Vendas online</div>
+    <div class="card-s">tudo o que foi vendido pelo WhatsApp no período</div>
+    <div class="tbl-rola"><table id="tblOnline"><thead><tr>
+      <th>Canal</th><th class="num">Atendimentos</th><th class="num">Orçamentos</th>
       <th class="num">Vendas</th><th class="num">Valor</th><th class="num">Conversão</th>
-    </tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+    </tr></thead><tbody><tr><td class="nome">WhatsApp</td><td class="num" data-r="Atendimentos">${num(T.at)}</td>
+      <td class="num" data-r="Orçamentos">${num(T.orc)}</td><td class="num" data-r="Vendas">${num(T.vendas)}</td>
+      <td class="num" data-r="Valor">${brl(T.valor)}</td><td class="num" data-r="Conversão">${pct(T.vendas,T.at)}</td></tr></tbody></table></div></div>`;
 
   const etapas=[{nome:'Atendimentos',n:T.at},{nome:'Orçamentos',n:T.orc},{nome:'Vendas',n:T.vendas}];
   const funil=etapas.map((e,i)=>{
@@ -2564,26 +2556,21 @@ function renderLojaVendas(){
 /* ---------- Projecao da loja (02/01/2027) ----------
    "Se eu investir X por mes em anuncio, quanto da para vender?" Regra de tres com uma base
    propria (ultimos 30 dias ou um mes fechado), que NAO segue o filtro de cima: com 1 ou 2
-   dias a conta nao diz nada. Sempre uma faixa, porque o CRM nao prova que toda venda do
-   WhatsApp veio do anuncio:
-     menor = so as vendas que passaram pelo anuncio ou pelo bio site
-     maior = todas as vendas do WhatsApp
-   As duas divididas por TODO o investimento (WhatsApp + visita ao perfil). */
+   dias a conta nao diz nada. Mesma regra do retorno: todas as vendas do WhatsApp divididas por
+   TODO o investimento (WhatsApp + visita ao perfil). */
 function basesDaProjecao(){
   const ontem=addDias(hojeLocal(),-1), de30=addDias(ontem,-29);
   const monta=(id,nome,de,ate)=>{
     const dentro=l=>(l||[]).filter(x=>{const d=dataIso(x);return d>=de&&d<=ate;});
     const camp=dentro(DADOS.campanhas_por_dia).filter(x=>x.investimento>0), v=dentro(EVO.vendas);
-    const caminho=v.filter(x=>x.grupo==='anuncio'||x.grupo==='bio');
     const dias=new Set(camp.map(dataIso));
-    const t=l=>({at:somar(l,'atendimentos'),vendas:somar(l,'vendas'),valor:somar(l,'valor')});
-    return {id,nome,inv:somar(camp,'investimento'),dias:dias.size,dez:[...dias].filter(d=>d.slice(5,7)==='12').length,menor:t(caminho),maior:t(v)};
+    return {id,nome,inv:somar(camp,'investimento'),dias:dias.size,dez:[...dias].filter(d=>d.slice(5,7)==='12').length,at:somar(v,'atendimentos'),vendas:somar(v,'vendas'),valor:somar(v,'valor')};
   };
   const meses=[...new Set((DADOS.campanhas_por_dia||[]).map(x=>dataIso(x).slice(0,7)))].sort().reverse()
     .filter(ym=>ym<hojeLocal().slice(0,7));
   return [monta('30','Últimos 30 dias',de30,ontem)]
     .concat(meses.map(ym=>monta(ym,nomeMes(ym).replace(/^./,c=>c.toUpperCase()),ym+'-01',ym+'-31')))
-    .filter(b=>b.dias>=7&&b.inv>0&&b.maior.vendas>0);
+    .filter(b=>b.dias>=7&&b.inv>0&&b.vendas>0);
 }
 
 function renderLojaProjecao(){
@@ -2621,22 +2608,17 @@ function renderLojaProjecao(){
   const inp=el('lpValor');
   const calc=()=>{
     const v=Number(String(inp.value).replace(/\D/g,''))||0, k=v/b.inv;
-    const faixa=(campo,fmt)=>{
-      const [a,z]=[b.menor[campo]*k,b.maior[campo]*k].map(n=>fmt(n));
-      return !v?'—':a===z?'cerca de '+z:b.menor[campo]?`de ${a} a ${z}`:`até ${z}`;
-    };
+    const aprox=(n,fmt)=>!v?'—':Math.round(n)<1?'menos de '+fmt(1):'cerca de '+fmt(n);
     const inteiro=n=>num(Math.round(n)), reais=n=>'R$ '+num(Math.round(n));
-    const custo=x=>x.vendas?brl(b.inv/x.vendas):null;
     const linhas=[
-      ['Atendimentos no WhatsApp',faixa('at',inteiro)],
-      ['Vendas',faixa('vendas',inteiro)],
-      ['Gasto em anúncio por venda',b.menor.vendas&&custo(b.menor)!==custo(b.maior)?`de ${custo(b.maior)} a ${custo(b.menor)}`:custo(b.maior)],
-      ['Valor em vendas',faixa('valor',reais)],
+      ['Atendimentos no WhatsApp',aprox(b.at*k,inteiro)],
+      ['Vendas online',aprox(b.vendas*k,inteiro)],
+      ['Gasto em anúncio por venda',brl(b.inv/b.vendas)],
+      ['Valor em vendas',aprox(b.valor*k,reais)],
     ];
     el('lpSaida').innerHTML=linhas.map(([n,x],i)=>`<div class="pj-l ${i===linhas.length-1?'pj-dest':''}"><span>${n}</span><b>${x}</b></div>`).join('');
-    const avisos=[`Base: ${brl(b.inv)} investidos em ${b.dias} dias, com ${num(b.maior.vendas)} ${b.maior.vendas===1?'venda':'vendas'} no WhatsApp (${brl(b.maior.valor)}).
-      O número menor conta só quem passou pelo anúncio ou pelo bio site. O maior conta todas as vendas do WhatsApp. Venda no balcão fica fora.`];
-    if(b.dez>b.dias/2) avisos.push('Dezembro tem Natal e Réveillon. Para os meses seguintes, conte mais com o número menor.');
+    const avisos=[`Base: ${brl(b.inv)} investidos em ${b.dias} dias, com ${num(b.vendas)} ${b.vendas===1?'venda':'vendas'} pelo WhatsApp (${brl(b.valor)}). Venda no balcão fica fora.`];
+    if(b.dez>b.dias/2) avisos.push('Essa base pega dezembro, com Natal e Réveillon. Janeiro e fevereiro podem vender menos que isso.');
     if(v>b.inv/b.dias*30*2.05) avisos.push('Esse valor passa do dobro do que a loja já investiu num mês. Daí para cima a conta fica menos certa, porque o custo de cada venda costuma subir.');
     avisos.push('É uma estimativa pelo que já aconteceu, sem garantia de resultado.');
     el('lpDica').innerHTML=avisos.join('<br>');
@@ -2678,7 +2660,7 @@ function renderLojaPerfil(){
     ${cartaoLoja('pfSeg','Seguidores ganhos',ganhos==null?'—':cu(ganhos,'num','pfS'),'no período, segundo o Instagram')}
     ${cartaoLoja('pfCliques','Cliques no “Faça seu pedido”',bio?cu(somar(bio,'cliques'),'num','pfCl'):'—','no bio site, no período')}
     ${cartaoLoja('pfBio','Vendas pelo bio site',nBio==null?'—':cu(nBio,'num','pfB'),
-      nBio==null?'':`${brl(somar(bio,'valor'))} vendidos · fora do retorno do anúncio`)}
+      nBio==null?'':`${brl(somar(bio,'valor'))} vendidos · já dentro das vendas online`)}
   </div>`;
 }
 
