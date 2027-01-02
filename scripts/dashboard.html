@@ -537,7 +537,7 @@ td.sub{padding-left:26px;}
   .fu-num{font-size:20px;}
   .fu-trilho{height:26px;}
   .pj-saida{grid-template-columns:1fr 1fr;}
-  .pj-l.pj-dest{grid-column:1/-1;}
+  .pj-l.pj-dest,#lpSaida .pj-l:nth-child(3){grid-column:1/-1;}
   .pj-l b{font-size:15px;}
   .pj-campo input{width:120px;font-size:18px;}
   .pj-atalhos .chip{min-height:40px;}
@@ -769,6 +769,7 @@ td.sub{padding-left:26px;}
     <div id="secVendasCrm" style="display:none;" data-estado="carregando">
       <div class="sec-t">Vendas pelo WhatsApp</div>
       <div id="evCorpo"></div>
+      <div id="lpCorpo"></div>
     </div>
 
     <div id="secPerfil" style="display:none;" data-estado="carregando">
@@ -2362,7 +2363,7 @@ function prepararRegistro(){
 const MESES_NOME=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MESES_CURTO=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const EVO={ligado:{crm:false,fat:false,ig:false},vendas:null,meses:null,ig:null,
-  erro:{},carregado:{},preenchido:false,igM:'seguidores'};
+  erro:{},carregado:{},preenchido:false,igM:'seguidores',pj:{base:'30',valor:null}};
 const MSG_LOJA={
   'sem-chave':'Para ver esta seção, abra o relatório pelo link de acesso.',
   'carregando':'Carregando…',
@@ -2481,7 +2482,7 @@ function renderLoja(){
   const l=EVO.ligado;
   if(!l.crm&&!l.fat&&!l.ig) return;
   destruir('lojaIg'); destruir('lojaFat');
-  if(l.crm){ renderLojaVendas(); renderLojaPerfil(); }
+  if(l.crm){ renderLojaVendas(); renderLojaProjecao(); renderLojaPerfil(); }
   if(l.fat) renderLojaFaturamento();
   if(l.ig) renderLojaInstagram();
   animarNumeros();
@@ -2558,6 +2559,96 @@ function renderLojaVendas(){
   </div>`;
 
   el('evCorpo').innerHTML=kpis+retornos+tabela+cartaoFunilLoja;
+}
+
+/* ---------- Projecao da loja (02/01/2027) ----------
+   "Se eu investir X por mes em anuncio, quanto da para vender?" Regra de tres com uma base
+   propria (ultimos 30 dias ou um mes fechado), que NAO segue o filtro de cima: com 1 ou 2
+   dias a conta nao diz nada. Sempre uma faixa, porque o CRM nao prova que toda venda do
+   WhatsApp veio do anuncio:
+     menor = so as vendas que passaram pelo anuncio ou pelo bio site
+     maior = todas as vendas do WhatsApp
+   As duas divididas por TODO o investimento (WhatsApp + visita ao perfil). */
+function basesDaProjecao(){
+  const ontem=addDias(hojeLocal(),-1), de30=addDias(ontem,-29);
+  const monta=(id,nome,de,ate)=>{
+    const dentro=l=>(l||[]).filter(x=>{const d=dataIso(x);return d>=de&&d<=ate;});
+    const camp=dentro(DADOS.campanhas_por_dia).filter(x=>x.investimento>0), v=dentro(EVO.vendas);
+    const caminho=v.filter(x=>x.grupo==='anuncio'||x.grupo==='bio');
+    const dias=new Set(camp.map(dataIso));
+    const t=l=>({at:somar(l,'atendimentos'),vendas:somar(l,'vendas'),valor:somar(l,'valor')});
+    return {id,nome,inv:somar(camp,'investimento'),dias:dias.size,dez:[...dias].filter(d=>d.slice(5,7)==='12').length,menor:t(caminho),maior:t(v)};
+  };
+  const meses=[...new Set((DADOS.campanhas_por_dia||[]).map(x=>dataIso(x).slice(0,7)))].sort().reverse()
+    .filter(ym=>ym<hojeLocal().slice(0,7));
+  return [monta('30','Últimos 30 dias',de30,ontem)]
+    .concat(meses.map(ym=>monta(ym,nomeMes(ym).replace(/^./,c=>c.toUpperCase()),ym+'-01',ym+'-31')))
+    .filter(b=>b.dias>=7&&b.inv>0&&b.maior.vendas>0);
+}
+
+function renderLojaProjecao(){
+  const corpo=el('lpCorpo');
+  if(el('secVendasCrm').dataset.estado!=='ok'){ corpo.innerHTML=''; return; }
+  const bases=basesDaProjecao();
+  if(!bases.length){
+    corpo.innerHTML=`<div class="card pj-card" id="lpCard"><div class="card-t">Projeção de vendas</div>
+      <div class="ev-aviso">Aparece quando houver pelo menos 7 dias de anúncio e 1 venda registrada.</div></div>`;
+    return;
+  }
+  const b=bases.find(x=>x.id===EVO.pj.base)||bases[0];
+  const ritmo=Math.max(50,Math.round(b.inv/b.dias*30/50)*50);
+  const valor=EVO.pj.valor==null?ritmo:EVO.pj.valor;
+  corpo.innerHTML=`<div class="card pj-card" id="lpCard">
+    <div class="card-t">Projeção de vendas</div>
+    <div class="card-s">Coloque quanto vai investir em anúncio no mês e veja quanto dá para esperar de venda pelo WhatsApp.</div>
+    <div class="pj-entrada">
+      <label for="lpValor">Investimento no mês</label>
+      <div class="pj-campo"><span>R$</span><input id="lpValor" type="text" inputmode="numeric" autocomplete="off" value="${valor?num(valor):''}" aria-describedby="lpDica"></div>
+      <div class="pj-atalhos">
+        <button type="button" class="chip" data-lp="${ritmo}">ritmo atual</button>
+        <button type="button" class="chip" data-lp="${Math.round(ritmo*1.5/50)*50}">+50%</button>
+        <button type="button" class="chip" data-lp="${ritmo*2}">o dobro</button>
+      </div>
+    </div>
+    <div class="pj-entrada">
+      <label for="lpBase">Conta feita com base em</label>
+      <select class="fat-mes" id="lpBase">${bases.map(x=>`<option value="${x.id}"${x===b?' selected':''}>${x.nome}</option>`).join('')}</select>
+    </div>
+    <div class="pj-saida" id="lpSaida" aria-live="polite"></div>
+    <div class="aviso" id="lpDica"></div>
+  </div>`;
+
+  const inp=el('lpValor');
+  const calc=()=>{
+    const v=Number(String(inp.value).replace(/\D/g,''))||0, k=v/b.inv;
+    const faixa=(campo,fmt)=>{
+      const [a,z]=[b.menor[campo]*k,b.maior[campo]*k].map(n=>fmt(n));
+      return !v?'—':a===z?'cerca de '+z:b.menor[campo]?`de ${a} a ${z}`:`até ${z}`;
+    };
+    const inteiro=n=>num(Math.round(n)), reais=n=>'R$ '+num(Math.round(n));
+    const custo=x=>x.vendas?brl(b.inv/x.vendas):null;
+    const linhas=[
+      ['Atendimentos no WhatsApp',faixa('at',inteiro)],
+      ['Vendas',faixa('vendas',inteiro)],
+      ['Gasto em anúncio por venda',b.menor.vendas&&custo(b.menor)!==custo(b.maior)?`de ${custo(b.maior)} a ${custo(b.menor)}`:custo(b.maior)],
+      ['Valor em vendas',faixa('valor',reais)],
+    ];
+    el('lpSaida').innerHTML=linhas.map(([n,x],i)=>`<div class="pj-l ${i===linhas.length-1?'pj-dest':''}"><span>${n}</span><b>${x}</b></div>`).join('');
+    const avisos=[`Base: ${brl(b.inv)} investidos em ${b.dias} dias, com ${num(b.maior.vendas)} ${b.maior.vendas===1?'venda':'vendas'} no WhatsApp (${brl(b.maior.valor)}).
+      O número menor conta só quem passou pelo anúncio ou pelo bio site. O maior conta todas as vendas do WhatsApp. Venda no balcão fica fora.`];
+    if(b.dez>b.dias/2) avisos.push('Dezembro tem Natal e Réveillon. Para os meses seguintes, conte mais com o número menor.');
+    if(v>b.inv/b.dias*30*2.05) avisos.push('Esse valor passa do dobro do que a loja já investiu num mês. Daí para cima a conta fica menos certa, porque o custo de cada venda costuma subir.');
+    avisos.push('É uma estimativa pelo que já aconteceu, sem garantia de resultado.');
+    el('lpDica').innerHTML=avisos.join('<br>');
+  };
+  inp.addEventListener('input',()=>{
+    const d=String(inp.value).replace(/\D/g,'').slice(0,7);
+    inp.value=d?num(Number(d)):''; EVO.pj.valor=d?Number(d):0; calc();
+  });
+  corpo.querySelectorAll('[data-lp]').forEach(x=>
+    x.addEventListener('click',()=>{ EVO.pj.valor=Number(x.dataset.lp); inp.value=num(EVO.pj.valor); calc(); }));
+  el('lpBase').addEventListener('change',e=>{ EVO.pj={base:e.target.value,valor:null}; renderLojaProjecao(); });
+  calc();
 }
 
 /* ---------- Campanha de visita ao perfil ---------- */
